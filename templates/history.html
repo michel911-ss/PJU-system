@@ -1,0 +1,603 @@
+{% extends "base.html" %}
+
+{% block title %}Riwayat Analisis - PJU System{% endblock %}
+
+{% block extra_css %}
+<style>
+    .user-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 10px;
+        background: #f0f0f0;
+        border-radius: 15px;
+        font-size: 12px;
+        color: #555;
+        font-weight: 500;
+        margin-top: 5px;
+    }
+    
+    .user-badge.admin-analysis {
+        background: #ffe6e6;
+        color: #c00;
+    }
+    
+    .user-avatar-small {
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #00BCD4 0%, #1A6B7C 100%);
+        color: white;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 10px;
+        font-weight: 700;
+    }
+    .history-container {
+        max-width: 1200px;
+        margin: 0 auto;
+    }
+
+    .page-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 30px;
+    }
+
+    .header-left h1 {
+        font-size: 32px;
+        font-weight: 700;
+        color: #2c3e50;
+        margin-bottom: 5px;
+    }
+
+    .header-left p {
+        color: #7f8c8d;
+        font-size: 14px;
+    }
+
+    .btn-new {
+        padding: 12px 25px;
+        background: linear-gradient(135deg, #00BCD4 0%, #1A6B7C 100%);
+        color: white;
+        text-decoration: none;
+        border-radius: 8px;
+        font-weight: 600;
+        transition: all 0.3s;
+        display: inline-block;
+    }
+
+    .btn-new:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 5px 20px rgba(0, 102, 179, 0.4);
+    }
+
+    /* Stats Cards */
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 20px;
+        margin-bottom: 40px;
+    }
+
+    .stat-card {
+        background: white;
+        border-radius: 12px;
+        padding: 25px;
+        box-shadow: 0 2px 15px rgba(0,0,0,0.08);
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        transition: transform 0.3s;
+    }
+
+    .stat-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 5px 25px rgba(0,0,0,0.12);
+    }
+
+    .stat-icon {
+        width: 60px;
+        height: 60px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 28px;
+    }
+
+    .stat-icon.primary {
+        background: linear-gradient(135deg, #00BCD4 0%, #1A6B7C 100%);
+    }
+
+    .stat-icon.success {
+        background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+    }
+
+    .stat-icon.info {
+        background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+    }
+
+    .stat-content h3 {
+        font-size: 28px;
+        font-weight: 700;
+        color: #2c3e50;
+        margin: 0 0 5px 0;
+    }
+
+    .stat-content p {
+        color: #7f8c8d;
+        font-size: 14px;
+        margin: 0;
+    }
+
+    /* Analysis Cards */
+    .analysis-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(450px, 1fr));
+        gap: 25px;
+        margin-bottom: 40px;
+    }
+
+    .analysis-card {
+        background: white;
+        border-radius: 15px;
+        box-shadow: 0 2px 15px rgba(0,0,0,0.08);
+        overflow: hidden;
+        transition: all 0.3s;
+    }
+
+    .analysis-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 8px 30px rgba(0,0,0,0.15);
+    }
+
+    .card-header {
+        padding: 20px;
+        border-bottom: 1px solid #ecf0f1;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+    }
+
+    .card-title {
+        flex: 1;
+    }
+
+    .card-title h3 {
+        font-size: 16px;
+        font-weight: 600;
+        color: #2c3e50;
+        margin: 0 0 5px 0;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .card-title small {
+        color: #7f8c8d;
+        font-size: 13px;
+    }
+
+    .status-badge {
+        padding: 5px 12px;
+        border-radius: 20px;
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    .status-badge.completed {
+        background: #d4edda;
+        color: #155724;
+    }
+
+    .card-stats {
+        padding: 20px;
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 15px;
+    }
+
+    .stat-item {
+        background: #f8f9fa;
+        padding: 12px;
+        border-radius: 8px;
+        text-align: center;
+    }
+
+    .stat-item-icon {
+        font-size: 20px;
+        margin-bottom: 5px;
+    }
+
+    .stat-item-value {
+        font-size: 18px;
+        font-weight: 700;
+        color: #2c3e50;
+        margin-bottom: 2px;
+    }
+
+    .stat-item-label {
+        font-size: 12px;
+        color: #7f8c8d;
+    }
+
+    .card-priorities {
+        padding: 15px 20px;
+        background: #f8f9fa;
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    .priority-badge {
+        padding: 5px 10px;
+        border-radius: 15px;
+        font-size: 11px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+    }
+
+    .priority-badge.high {
+        background: #fee;
+        color: #c00;
+    }
+
+    .priority-badge.medium {
+        background: #fff3cd;
+        color: #856404;
+    }
+
+    .priority-badge.low {
+        background: #d1ecf1;
+        color: #0c5460;
+    }
+
+    .card-meta {
+        padding: 12px 20px;
+        border-top: 1px solid #ecf0f1;
+        font-size: 12px;
+        color: #7f8c8d;
+    }
+
+    .card-actions {
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .btn {
+        padding: 12px;
+        border: none;
+        border-radius: 8px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s;
+        text-align: center;
+        text-decoration: none;
+        display: block;
+        font-size: 14px;
+    }
+
+    .btn-primary {
+        background: linear-gradient(135deg, #00BCD4 0%, #1A6B7C 100%);
+        color: white;
+    }
+
+    .btn-primary:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 5px 15px rgba(102, 126, 234, 0.3);
+    }
+
+    .btn-group {
+        display: flex;
+        gap: 10px;
+    }
+
+    .btn-secondary {
+        flex: 1;
+        background: white;
+        border: 1px solid #ddd;
+        color: #666;
+        padding: 10px;
+        font-size: 13px;
+    }
+
+    .btn-secondary:hover {
+        background: #f8f9fa;
+    }
+
+    .btn-danger {
+        color: #e74c3c;
+    }
+
+    /* Pagination */
+    .pagination {
+        display: flex;
+        justify-content: center;
+        gap: 10px;
+        margin-top: 40px;
+        flex-wrap: wrap;
+    }
+
+    .page-link {
+        padding: 10px 15px;
+        background: white;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        color: #1A6B7C;
+        text-decoration: none;
+        font-weight: 600;
+        transition: all 0.3s;
+    }
+
+    .page-link:hover:not(.disabled) {
+        background: #1A6B7C;
+        color: white;
+    }
+
+    .page-link.active {
+        background: linear-gradient(135deg, #00BCD4 0%, #1A6B7C 100%);
+        color: white;
+        border-color: #1A6B7C;
+    }
+
+    .page-link.disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+    /* Empty State */
+    .empty-state {
+        text-align: center;
+        padding: 80px 20px;
+        background: white;
+        border-radius: 15px;
+        box-shadow: 0 2px 15px rgba(0,0,0,0.08);
+    }
+
+    .empty-icon {
+        font-size: 100px;
+        margin-bottom: 20px;
+        opacity: 0.3;
+    }
+
+    .empty-state h2 {
+        font-size: 28px;
+        color: #7f8c8d;
+        margin-bottom: 15px;
+    }
+
+    .empty-state p {
+        color: #95a5a6;
+        margin-bottom: 30px;
+        font-size: 16px;
+    }
+
+    .btn-large {
+        padding: 15px 40px;
+        font-size: 16px;
+        display: inline-block;
+    }
+
+    @media (max-width: 768px) {
+        .page-header {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 20px;
+        }
+
+        .analysis-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .stats-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="history-container">
+    <!-- Page Header -->
+    <div class="page-header">
+        <div class="header-left">
+            <h1>📂 Riwayat Analisis</h1>
+            <p>Daftar semua analisis yang pernah dilakukan</p>
+        </div>
+        <a href="{{ url_for('upload') }}" class="btn-new">
+            ➕ Analisis Baru
+        </a>
+    </div>
+
+    <!-- Statistics Cards -->
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-icon primary">📊</div>
+            <div class="stat-content">
+                <h3>{{ analyses.total }}</h3>
+                <p>Total Analisis</p>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon success">✔</div>
+            <div class="stat-content">
+                <h3>{{ analyses.items|selectattr('status', 'equalto', 'completed')|list|length }}</h3>
+                <p>Berhasil</p>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon info">🔄</div>
+            <div class="stat-content">
+                <h3>{{ analyses.page }}</h3>
+                <p>Halaman Saat Ini</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Analysis List -->
+    {% if analyses.items %}
+    <div class="analysis-grid">
+        {% for analysis in analyses.items %}
+        <div class="analysis-card">
+            <!-- Card Header -->
+            <div class="card-header">
+                <div class="card-title">
+                    <h3>
+                        📄 {{ analysis.original_filename }}
+                    </h3>
+                    <small>
+                        🕐 {{ analysis.created_at| local_datetime }}
+                    </small>
+                    
+                    <!-- 👇 TAMBAHKAN USER INFO DI SINI -->
+                    <div class="user-badge {{ 'admin-analysis' if analysis.user.role == 'admin' else '' }}">
+                        <span class="user-avatar-small">{{ analysis.user.username[0].upper() }}</span>
+                        <span>{{ analysis.user.full_name or analysis.user.username }}</span>
+                        {% if analysis.user.role == 'admin' %}
+                            <span style="font-size: 10px; padding: 2px 5px; background: #e74c3c; color: white; border-radius: 8px;">ADMIN</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <span class="status-badge {{ analysis.status }}">
+                    {{ analysis.status }}
+                </span>
+            </div>
+
+            <!-- Statistics -->
+            <div class="card-stats">
+                <div class="stat-item">
+                    <div class="stat-item-icon">💡</div>
+                    <div class="stat-item-value">{{ analysis.total_pju }}</div>
+                    <div class="stat-item-label">Total PJU</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-item-icon">🎯</div>
+                    <div class="stat-item-value">{{ "%.1f"|format(analysis.accuracy * 100) }}%</div>
+                    <div class="stat-item-label">Akurasi</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-item-icon">➕</div>
+                    <div class="stat-item-value">{{ analysis.total_need }}</div>
+                    <div class="stat-item-label">Perlu Tambahan</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-item-icon">✔</div>
+                    <div class="stat-item-value">{{ analysis.total_no_need }}</div>
+                    <div class="stat-item-label">Tidak Perlu</div>
+                </div>
+            </div>
+
+            <!-- Priority Badges -->
+            <div class="card-priorities">
+                <small style="color: #7f8c8d; margin-right: 10px;">Prioritas:</small>
+                <span class="priority-badge high">
+                    ⚠️ Tinggi: {{ analysis.priority_high }}
+                </span>
+                <span class="priority-badge medium">
+                    ⚡ Sedang: {{ analysis.priority_medium }}
+                </span>
+                <span class="priority-badge low">
+                    ℹ️ Rendah: {{ analysis.priority_low }}
+                </span>
+            </div>
+
+            <!-- Meta Info -->
+            <div class="card-meta">
+                ⚙️ {{ analysis.algorithm }} • {{ analysis.features_used }} fitur
+            </div>
+
+           <!-- Actions -->
+            <div class="card-actions">
+                <a href="{{ url_for('dashboard', analysis_id=analysis.id) }}" class="btn btn-primary">
+                    📈 Lihat Dashboard
+                </a>
+                <div class="btn-group">
+                    <a href="{{ url_for('data_management', analysis_id=analysis.id) }}" 
+                    class="btn btn-secondary"
+                    style="flex: 1;">
+                        🗂️ Kelola Data
+                    </a>
+                    <button type="button" 
+                            class="btn btn-secondary btn-danger"
+                            onclick="deleteAnalysis({{ analysis.id }}, '{{ analysis.original_filename }}')">
+                        🗑️ Hapus
+                    </button>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Pagination -->
+    {% if analyses.pages > 1 %}
+    <div class="pagination">
+        <a class="page-link {{ 'disabled' if not analyses.has_prev }}" 
+           href="{{ url_for('history', page=analyses.prev_num) if analyses.has_prev else '#' }}">
+            ← Previous
+        </a>
+        
+        {% for page_num in analyses.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+            {% if page_num %}
+                <a class="page-link {{ 'active' if page_num == analyses.page }}" 
+                   href="{{ url_for('history', page=page_num) }}">
+                    {{ page_num }}
+                </a>
+            {% else %}
+                <span class="page-link disabled">...</span>
+            {% endif %}
+        {% endfor %}
+        
+        <a class="page-link {{ 'disabled' if not analyses.has_next }}" 
+           href="{{ url_for('history', page=analyses.next_num) if analyses.has_next else '#' }}">
+            Next →
+        </a>
+    </div>
+    {% endif %}
+
+    {% else %}
+    <!-- Empty State -->
+    <div class="empty-state">
+        <div class="empty-icon">📭</div>
+        <h2>Belum Ada Riwayat Analisis</h2>
+        <p>Mulai analisis pertama Anda dengan mengupload dataset PJU</p>
+        <a href="{{ url_for('upload') }}" class="btn btn-primary btn-large">
+            📤 Upload Dataset Sekarang
+        </a>
+    </div>
+    {% endif %}
+</div>
+
+<script>
+function deleteAnalysis(analysisId, filename) {
+    if (confirm(`⚠️ Apakah Anda yakin ingin menghapus analisis "${filename}"?\n\nTindakan ini tidak dapat dibatalkan.`)) {
+        fetch(`/api/delete/${analysisId}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                window.location.reload();
+            } else {
+                alert('❌ Gagal menghapus analisis: ' + (data.error || 'Unknown error'));
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('❌ Terjadi kesalahan saat menghapus analisis');
+        });
+    }
+}
+</script>
+{% endblock %}

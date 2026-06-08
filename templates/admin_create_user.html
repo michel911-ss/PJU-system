@@ -1,0 +1,206 @@
+{% extends "base.html" %}
+
+{% block title %}Tambah User Baru - Admin Panel{% endblock %}
+
+{% block extra_css %}
+<style>
+    .form-container {
+        max-width: 800px;
+        margin: 50px auto;
+        padding: 20px;
+    }
+
+    .form-card {
+        background: white;
+        border-radius: 15px;
+        padding: 40px;
+        box-shadow: 0 5px 25px rgba(0, 0, 0, 0.1);
+    }
+
+    .form-header {
+        margin-bottom: 30px;
+        text-align: center;
+    }
+
+    .form-title {
+        font-size: 28px;
+        font-weight: 700;
+        color: #2c3e50;
+        margin-bottom: 10px;
+    }
+
+    .form-subtitle {
+        color: #7f8c8d;
+        font-size: 14px;
+    }
+
+    .form-group {
+        margin-bottom: 25px;
+    }
+
+    .form-label {
+        display: block;
+        margin-bottom: 8px;
+        font-weight: 600;
+        color: #2c3e50;
+        font-size: 14px;
+    }
+
+    .form-input, .form-select {
+        width: 100%;
+        padding: 12px 15px;
+        border: 2px solid #ecf0f1;
+        border-radius: 8px;
+        font-size: 14px;
+        transition: all 0.3s;
+    }
+
+    .form-input:focus, .form-select:focus {
+        outline: none;
+        border-color: #00BCD4;
+        box-shadow: 0 0 0 3px rgba(0, 188, 212, 0.1);
+    }
+
+    .form-help {
+        font-size: 12px;
+        color: #7f8c8d;
+        margin-top: 5px;
+    }
+
+    .role-info {
+        background: #f8f9fa;
+        padding: 15px;
+        border-radius: 8px;
+        margin-top: 10px;
+        font-size: 13px;
+        color: #2c3e50;
+    }
+
+    .form-actions {
+        display: flex;
+        gap: 15px;
+        margin-top: 30px;
+    }
+
+    .btn {
+        padding: 14px 28px;
+        border: none;
+        border-radius: 8px;
+        font-weight: 600;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-block;
+        transition: all 0.3s;
+        font-size: 15px;
+        flex: 1;
+        text-align: center;
+    }
+
+    .btn-primary {
+        background: linear-gradient(135deg, #00BCD4 0%, #1A6B7C 100%);
+        color: white;
+    }
+
+    .btn-primary:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 5px 20px rgba(0, 188, 212, 0.4);
+    }
+
+    .btn-secondary {
+        background: white;
+        color: #1A6B7C;
+        border: 2px solid #1A6B7C;
+    }
+
+    .btn-secondary:hover {
+        background: #ecf0f1;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="form-container">
+    <div class="form-card">
+        <div class="form-header">
+            <h1 class="form-title">➕ Tambah User Baru</h1>
+            <p class="form-subtitle">Buat akun user baru untuk mengakses sistem</p>
+        </div>
+
+        <form method="POST" action="{{ url_for('admin_create_user') }}">
+            <div class="form-group">
+                <label class="form-label" for="username">Username *</label>
+                <input type="text" id="username" name="username" class="form-input" 
+                       placeholder="Masukkan username" required>
+                <p class="form-help">Username untuk login (huruf kecil, tanpa spasi)</p>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="email">Email *</label>
+                <input type="email" id="email" name="email" class="form-input" 
+                       placeholder="user@pln.co.id" required>
+                <p class="form-help">Email aktif user</p>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="full_name">Nama Lengkap *</label>
+                <input type="text" id="full_name" name="full_name" class="form-input" 
+                       placeholder="Nama lengkap user" required>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="password">Password *</label>
+                <input type="password" id="password" name="password" class="form-input" 
+                       placeholder="Minimal 6 karakter" required minlength="6">
+                <p class="form-help">Password minimal 6 karakter</p>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="role">Role / Level User *</label>
+                <select id="role" name="role" class="form-select" required onchange="showRoleInfo()">
+                    <option value="operator" selected>Operator - User Biasa</option>
+                    {% if current_user.role == 'super_admin' %}
+                    <option value="manager">Manager - Supervisor</option>
+                    <option value="super_admin">Super Admin - Full Access</option>
+                    <option value="viewer">Viewer - Read Only</option>
+                    {% endif %}
+                </select>
+
+                {% if current_user.role == 'manager' %}
+                <p class="form-help" style="color: #e74c3c;">
+                    ℹ️ Sebagai Manager, Anda hanya dapat membuat user dengan role Operator.
+                </p>
+                {% endif %}
+                <div id="roleInfo" class="role-info">
+                    <strong>📘 Operator:</strong> User standar yang hanya bisa melihat analisis mereka sendiri. 
+                    Cocok untuk staff lapangan atau analis.
+                </div>
+            </div>
+
+            <div class="form-actions">
+                <a href="{{ url_for('admin_users') }}" class="btn btn-secondary">
+                    ← Batal
+                </a>
+                <button type="submit" class="btn btn-primary">
+                    ✅ Buat User
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function showRoleInfo() {
+    const role = document.getElementById('role').value;
+    const roleInfo = document.getElementById('roleInfo');
+    
+    const descriptions = {
+        'operator': '📘 <strong>Operator:</strong> User standar yang hanya bisa melihat analisis mereka sendiri. Cocok untuk staff lapangan atau analis.',
+        'manager': '📙 <strong>Manager:</strong> Dapat melihat analisis dari tim yang dibawahinya. Cocok untuk kepala bagian atau supervisor.',
+        'super_admin': '📕 <strong>Super Admin:</strong> Akses penuh ke semua fitur termasuk manajemen user. Hanya untuk IT atau pemilik sistem.',
+        'viewer': '📗 <strong>Viewer:</strong> Hanya bisa melihat dashboard (read-only), tidak bisa upload atau edit. Cocok untuk stakeholder eksternal.'
+    };
+    
+    roleInfo.innerHTML = descriptions[role];
+}
+</script>
+{% endblock %}

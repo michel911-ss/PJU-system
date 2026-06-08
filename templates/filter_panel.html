@@ -1,0 +1,271 @@
+<!-- Simple Filter Panel Component -->
+
+<style>
+    /* Simple Filter Panel Styles */
+    .simple-filter-panel {
+        background: white;
+        border-radius: 10px;
+        padding: 15px;
+        margin-bottom: 15px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+    }
+
+    .simple-filter-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 12px;
+    }
+
+    .simple-filter-item {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+    }
+
+    .simple-filter-label {
+        font-size: 12px;
+        font-weight: 600;
+        color: #2c3e50;
+    }
+
+    .simple-filter-select {
+        padding: 8px 12px;
+        border: 2px solid #e0e0e0;
+        border-radius: 6px;
+        font-size: 13px;
+        background: white;
+        cursor: pointer;
+        transition: all 0.3s;
+    }
+
+    .simple-filter-select:hover {
+        border-color: #00BCD4;
+    }
+
+    .simple-filter-select:focus {
+        outline: none;
+        border-color: #1A6B7C;
+        box-shadow: 0 0 0 3px rgba(0, 188, 212, 0.1);
+    }
+
+    .filter-info {
+        grid-column: 1 / -1;
+        text-align: center;
+        padding: 10px;
+        background: #f8f9fa;
+        border-radius: 6px;
+        font-size: 13px;
+        color: #7f8c8d;
+        margin-top: 5px;
+    }
+
+    .filter-info strong {
+        color: #1A6B7C;
+        font-size: 16px;
+    }
+
+    @media (max-width: 768px) {
+        .simple-filter-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+
+<!-- Simple Filter Panel HTML -->
+<div class="simple-filter-panel">
+    <div class="simple-filter-grid">
+        <div class="simple-filter-item">
+            <label class="simple-filter-label">📍 Kecamatan</label>
+            <select id="filterKecamatan" class="simple-filter-select" onchange="applySimpleFilters()">
+                <option value="">Semua</option>
+            </select>
+        </div>
+
+        <div class="simple-filter-item">
+            <label class="simple-filter-label">💡 Jenis Lampu</label>
+            <select id="filterJenis" class="simple-filter-select" onchange="applySimpleFilters()">
+                <option value="">Semua</option>
+                <option value="2">LED</option>
+                <option value="1">MERKURI</option>
+                <option value="3">PIJAR</option>
+                <option value="4">SPIRAL</option>
+            </select>
+        </div>
+
+        <div class="simple-filter-item">
+            <label class="simple-filter-label">🔌 Status Lampu</label>
+            <select id="filterStatus" class="simple-filter-select" onchange="applySimpleFilters()">
+                <option value="">Semua</option>
+                <option value="1">Nyala</option>
+                <option value="0">Tidak Nyala</option>
+            </select>
+        </div>
+
+        <div class="simple-filter-item">
+            <label class="simple-filter-label">⚡ Daya</label>
+            <select id="filterDaya" class="simple-filter-select" onchange="applySimpleFilters()">
+                <option value="">Semua</option>
+                <option value="0-50">0-50 Watt</option>
+                <option value="51-100">51-100 Watt</option>
+                <option value="101-200">101-200 Watt</option>
+                <option value="201-500">201-500 Watt</option>
+                <option value="501-999">500+ Watt</option>
+            </select>
+        </div>
+
+        <div class="simple-filter-item">
+            <label class="simple-filter-label">👥 Kepadatan</label>
+            <select id="filterKepadatan" class="simple-filter-select" onchange="applySimpleFilters()">
+                <option value="">Semua</option>
+                <option value="0">Sepi (0 PJU)</option>
+                <option value="1-5">Rendah (1-5 PJU)</option>
+                <option value="6-10">Sedang (6-10 PJU)</option>
+                <option value="11-999">Padat (11+ PJU)</option>
+            </select>
+        </div>
+
+        <div class="simple-filter-item">
+            <label class="simple-filter-label">🔍 Cari</label>
+            <input type="text" 
+                   id="filterSearch" 
+                   class="simple-filter-select" 
+                   placeholder="Kode PJU atau Alamat..."
+                   oninput="applySimpleFilters()"
+                   style="padding: 8px 12px;">
+        </div>
+
+        <div class="filter-info">
+            Menampilkan <strong id="simpleFilterCount">0</strong> dari <strong id="simpleTotalCount">0</strong> titik PJU
+        </div>
+    </div>
+</div>
+
+<!-- Simple Filter JavaScript -->
+<script>
+(function() {
+    'use strict';
+    
+    // Global state
+    window.simpleFilterState = {
+        allMarkers: null,
+        kecamatanList: new Set()
+    };
+
+    // Initialize simple filter
+    window.initializeSimpleFilter = function(allMarkers) {
+        window.simpleFilterState.allMarkers = allMarkers;
+        
+        // Populate kecamatan dropdown
+        const kecamatanSelect = document.getElementById('filterKecamatan');
+        allMarkers.forEach(marker => {
+            if (marker.pjuData && marker.pjuData.kecamatan) {
+                window.simpleFilterState.kecamatanList.add(marker.pjuData.kecamatan);
+            }
+        });
+        
+        Array.from(window.simpleFilterState.kecamatanList).sort().forEach(kec => {
+            const option = document.createElement('option');
+            option.value = kec;
+            option.textContent = kec;
+            kecamatanSelect.appendChild(option);
+        });
+        
+        // Set total count
+        document.getElementById('simpleTotalCount').textContent = allMarkers.length;
+        document.getElementById('simpleFilterCount').textContent = allMarkers.length;
+    };
+
+    // Apply simple filters (Real-time)
+    window.applySimpleFilters = function() {
+        const allMarkers = window.simpleFilterState.allMarkers;
+        if (!allMarkers || !window.map) {
+            console.error('Markers or map not initialized');
+            return;
+        }
+
+        // Get filter values
+        const kecamatan = document.getElementById('filterKecamatan').value;
+        const jenis = document.getElementById('filterJenis').value;
+        const status = document.getElementById('filterStatus').value;
+        const daya = document.getElementById('filterDaya').value;
+        const kepadatan = document.getElementById('filterKepadatan').value;
+        const search = document.getElementById('filterSearch').value.toLowerCase();
+        
+        let count = 0;
+        
+        allMarkers.forEach(marker => {
+            if (!marker.pjuData) return;
+            
+            const data = marker.pjuData;
+            let show = true;
+            
+            // Filter by kecamatan
+            if (kecamatan && data.kecamatan !== kecamatan) {
+                show = false;
+            }
+            
+            // Filter by jenis lampu
+            if (jenis && data.jenis_lampu !== parseInt(jenis)) {
+                show = false;
+            }
+            
+            // Filter by status
+            if (status !== '' && data.status !== parseInt(status)) {
+                show = false;
+            }
+            
+            // Filter by daya range
+            if (daya) {
+                const [min, max] = daya.split('-').map(v => parseInt(v) || 999999);
+                if (data.daya < min || data.daya > max) {
+                    show = false;
+                }
+            }
+            
+            // Filter by kepadatan range
+            if (kepadatan) {
+                if (kepadatan === '0') {
+                    if (data.kepadatan !== 0) show = false;
+                } else {
+                    const [min, max] = kepadatan.split('-').map(v => parseInt(v) || 999999);
+                    if (data.kepadatan < min || data.kepadatan > max) {
+                        show = false;
+                    }
+                }
+            }
+            
+            // Filter by search text
+            if (search) {
+                const matchKode = (data.kode || '').toLowerCase().includes(search);
+                const matchAlamat = (data.alamat || '').toLowerCase().includes(search);
+                
+                if (!matchKode && !matchAlamat) {
+                    show = false;
+                }
+            }
+            
+            // Show/hide marker - FIX: use correct Leaflet methods
+            if (show) {
+                if (!window.map.hasLayer(marker)) {
+                    marker.addTo(window.map);
+                }
+                count++;
+            } else {
+                if (window.map.hasLayer(marker)) {
+                    window.map.removeLayer(marker);
+                }
+            }
+        });
+        
+        // Update count
+        document.getElementById('simpleFilterCount').textContent = count;
+        
+        // Reset quick filter buttons styling
+        const quickButtons = document.querySelectorAll('.map-btn');
+        if (quickButtons.length > 0) {
+            quickButtons.forEach(btn => btn.classList.remove('active'));
+        }
+    };
+
+})();
+</script>

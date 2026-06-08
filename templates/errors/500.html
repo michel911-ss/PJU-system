@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block title %}500 - Internal Server Error{% endblock %}
+
+{% block content %}
+<div style="text-align: center; padding: 100px 20px;">
+    <h1 style="font-size: 120px; margin: 0; color: #e74c3c;">500</h1>
+    <h2 style="color: #2c3e50; margin: 20px 0;">Internal Server Error</h2>
+    <p style="color: #7f8c8d; margin-bottom: 30px;">Maaf, terjadi kesalahan di server. Tim kami sedang memperbaikinya.</p>
+    
+    {% if current_user.is_authenticated %}
+        <a href="{{ url_for('index') }}" style="padding: 12px 30px; background: linear-gradient(135deg, #00BCD4 0%, #1A6B7C 100%); color: white; text-decoration: none; border-radius: 8px; display: inline-block; font-weight: 600;">
+            🏠 Kembali ke Dashboard
+        </a>
+    {% else %}
+        <a href="{{ url_for('login') }}" style="padding: 12px 30px; background: linear-gradient(135deg, #00BCD4 0%, #1A6B7C 100%); color: white; text-decoration: none; border-radius: 8px; display: inline-block; font-weight: 600;">
+            🏠 Kembali ke Home
+        </a>
+    {% endif %}
+</div>
+{% endblock %}

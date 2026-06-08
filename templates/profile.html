@@ -1,0 +1,548 @@
+{% extends "base.html" %}
+
+{% block title %}Profil - {{ current_user.username }} - PJU System{% endblock %}
+
+{% block extra_css %}
+<style>
+    .profile-container {
+        max-width: 1000px;
+        margin: 0 auto;
+    }
+
+    .profile-header {
+        background: linear-gradient(135deg, #00BCD4 0%, #1A6B7C 100%);
+        border-radius: 15px;
+        padding: 40px;
+        margin-bottom: 30px;
+        color: white;
+        text-align: center;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .profile-header::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="20" cy="20" r="3" fill="white" opacity="0.1"/><circle cx="80" cy="30" r="2" fill="white" opacity="0.1"/><circle cx="50" cy="70" r="4" fill="white" opacity="0.1"/><circle cx="90" cy="80" r="2" fill="white" opacity="0.1"/></svg>');
+        opacity: 0.3;
+    }
+
+    .profile-avatar-large {
+        width: 120px;
+        height: 120px;
+        border-radius: 50%;
+        background: white;
+        color: #1A6B7C;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 48px;
+        font-weight: bold;
+        margin: 0 auto 20px;
+        position: relative;
+        z-index: 1;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+    }
+
+    .profile-name {
+        font-size: 32px;
+        font-weight: 700;
+        margin-bottom: 5px;
+        position: relative;
+        z-index: 1;
+    }
+
+    .profile-email {
+        font-size: 16px;
+        opacity: 0.9;
+        position: relative;
+        z-index: 1;
+    }
+
+    .profile-badge {
+        display: inline-block;
+        padding: 6px 16px;
+        background: rgba(255,255,255,0.2);
+        border-radius: 20px;
+        font-size: 13px;
+        font-weight: 600;
+        margin-top: 15px;
+        text-transform: uppercase;
+        position: relative;
+        z-index: 1;
+    }
+
+    /* Stats Section */
+    .stats-section {
+        background: white;
+        border-radius: 15px;
+        padding: 30px;
+        margin-bottom: 30px;
+        box-shadow: 0 2px 15px rgba(0,0,0,0.08);
+    }
+
+    .section-title {
+        font-size: 22px;
+        font-weight: 700;
+        color: #2c3e50;
+        margin-bottom: 25px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 20px;
+    }
+
+    .stat-box {
+        background: #f8f9fa;
+        border-radius: 12px;
+        padding: 25px;
+        text-align: center;
+        transition: all 0.3s;
+        border: 2px solid transparent;
+    }
+
+    .stat-box:hover {
+        border-color: #1A6B7C;
+        transform: translateY(-5px);
+        box-shadow: 0 5px 20px rgba(102, 126, 234, 0.2);
+    }
+
+    .stat-icon {
+        font-size: 40px;
+        margin-bottom: 15px;
+    }
+
+    .stat-value {
+        font-size: 36px;
+        font-weight: 700;
+        color: #2c3e50;
+        margin-bottom: 5px;
+    }
+
+    .stat-label {
+        color: #7f8c8d;
+        font-size: 14px;
+    }
+
+    /* Info Cards */
+    .info-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 30px;
+        margin-bottom: 30px;
+    }
+
+    .info-card {
+        background: white;
+        border-radius: 15px;
+        padding: 30px;
+        box-shadow: 0 2px 15px rgba(0,0,0,0.08);
+    }
+
+    .info-row {
+        display: flex;
+        justify-content: space-between;
+        padding: 15px 0;
+        border-bottom: 1px solid #ecf0f1;
+    }
+
+    .info-row:last-child {
+        border-bottom: none;
+    }
+
+    .info-label {
+        color: #7f8c8d;
+        font-size: 14px;
+        font-weight: 600;
+    }
+
+    .info-value {
+        color: #2c3e50;
+        font-size: 14px;
+        font-weight: 600;
+        text-align: right;
+    }
+
+    /* Recent Activity */
+    .activity-list {
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+    }
+
+    .activity-item {
+        background: #f8f9fa;
+        border-radius: 10px;
+        padding: 20px;
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        transition: all 0.3s;
+    }
+
+    .activity-item:hover {
+        background: #e9ecef;
+        transform: translateX(5px);
+    }
+
+    .activity-icon {
+        width: 50px;
+        height: 50px;
+        border-radius: 10px;
+        background: linear-gradient(135deg, #00BCD4 0%, #1A6B7C 100%);
+        color: white;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 24px;
+        flex-shrink: 0;
+    }
+
+    .activity-content {
+        flex: 1;
+    }
+
+    .activity-title {
+        font-weight: 600;
+        color: #2c3e50;
+        margin-bottom: 5px;
+    }
+
+    .activity-meta {
+        font-size: 13px;
+        color: #7f8c8d;
+    }
+
+    .activity-action {
+        flex-shrink: 0;
+    }
+
+    /* Action Buttons */
+    .action-buttons {
+        display: flex;
+        gap: 15px;
+        flex-wrap: wrap;
+    }
+
+    .btn {
+        padding: 12px 24px;
+        border: none;
+        border-radius: 8px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s;
+        text-decoration: none;
+        display: inline-block;
+        font-size: 14px;
+    }
+
+    .btn-primary {
+        background: linear-gradient(135deg, #00BCD4 0%, #1A6B7C 100%);
+        color: white;
+    }
+
+    .btn-primary:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 5px 20px rgba(0, 102, 179, 0.4);
+    }
+
+    .btn-secondary {
+        background: white;
+        color: #1A6B7C;
+        border: 2px solid #1A6B7C;
+    }
+
+    .btn-secondary:hover {
+        background: #1A6B7C;
+        color: white;
+    }
+
+    .btn-danger {
+        background: #e74c3c;
+        color: white;
+    }
+
+    .btn-danger:hover {
+        background: #c0392b;
+    }
+
+    /* Empty State */
+    .empty-state {
+        text-align: center;
+        padding: 60px 20px;
+        color: #7f8c8d;
+    }
+
+    .empty-icon {
+        font-size: 80px;
+        margin-bottom: 20px;
+        opacity: 0.3;
+    }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+        .profile-header {
+            padding: 30px 20px;
+        }
+
+        .profile-avatar-large {
+            width: 100px;
+            height: 100px;
+            font-size: 40px;
+        }
+
+        .profile-name {
+            font-size: 24px;
+        }
+
+        .stats-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .info-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .action-buttons {
+            flex-direction: column;
+        }
+
+        .btn {
+            width: 100%;
+            text-align: center;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="profile-container">
+    <!-- Profile Header -->
+    <div class="profile-header">
+        <div class="profile-avatar-large">
+            {{ current_user.username[0].upper() }}
+        </div>
+        <h1 class="profile-name">{{ current_user.full_name or current_user.username }}</h1>
+        <p class="profile-email">{{ current_user.email }}</p>
+        <span class="profile-badge">
+            {% if current_user.role == 'admin' %}
+                Admin
+            {% else %}
+                User
+            {% endif %}
+        </span>
+    </div>
+
+    <!-- Statistics -->
+    <div class="stats-section">
+        <h2 class="section-title">Statistik Aktivitas</h2>
+        <div class="stats-grid">
+            <div class="stat-box">
+                <div class="stat-icon">📊</div>
+                <div class="stat-value">{{ total_analyses }}</div>
+                <div class="stat-label">Total Analisis</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-icon">📅</div>
+                <div class="stat-value">
+                    {% if current_user.created_at %}
+                        {{ ((now() - current_user.created_at).days) }}
+                    {% else %}
+                        0
+                    {% endif %}
+                </div>
+                <div class="stat-label">Hari Bergabung</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-icon">🕐</div>
+                <div class="stat-value">
+                    {% if current_user.last_login %}
+                        {{ current_user.last_login.strftime('%d %b') }}
+                    {% else %}
+                        -
+                    {% endif %}
+                </div>
+                <div class="stat-label">Login Terakhir</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Info Grid -->
+    <div class="info-grid">
+        <!-- Account Information -->
+        <div class="info-card">
+            <h2 class="section-title">Informasi Akun</h2>
+            <div class="info-row">
+                <span class="info-label">Username</span>
+                <span class="info-value">{{ current_user.username }}</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Email</span>
+                <span class="info-value">{{ current_user.email }}</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Nama Lengkap</span>
+                <span class="info-value">{{ current_user.full_name or '-' }}</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Role</span>
+                <span class="info-value">{{ current_user.role|upper }}</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Status</span>
+                <span class="info-value">
+                    {% if current_user.is_active %}
+                        <span style="color: #27ae60;">● Aktif</span>
+                    {% else %}
+                        <span style="color: #e74c3c;">● Tidak Aktif</span>
+                    {% endif %}
+                </span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Bergabung</span>
+                <span class="info-value">
+                    {{ current_user.created_at.strftime('%d %b %Y') if current_user.created_at else '-' }}
+                </span>
+            </div>
+        </div>
+
+        <!-- Recent Activity -->
+        <div class="info-card">
+            <h2 class="section-title">Aktivitas Terakhir</h2>
+            
+            {% if latest_analysis %}
+            <div class="activity-list">
+                <div class="activity-item">
+                    <div class="activity-icon">📊</div>
+                    <div class="activity-content">
+                        <div class="activity-title">Analisis Terakhir</div>
+                        <div class="activity-meta">
+                            {{ latest_analysis.original_filename }}<br>
+                            <small>{{ latest_analysis.created_at| local_datetime }}</small>
+                        </div>
+                    </div>
+                    <div class="activity-action">
+                        <a href="{{ url_for('dashboard', analysis_id=latest_analysis.id) }}" 
+                           class="btn btn-secondary" 
+                           style="padding: 8px 16px; font-size: 13px;">
+                            Lihat
+                        </a>
+                    </div>
+                </div>
+
+                <div class="activity-item">
+                    <div class="activity-icon">🎯</div>
+                    <div class="activity-content">
+                        <div class="activity-title">Akurasi Model</div>
+                        <div class="activity-meta">
+                            {{ "%.1f"|format(latest_analysis.accuracy * 100) }}% accuracy<br>
+                            <small>{{ latest_analysis.algorithm }}</small>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="activity-item">
+                    <div class="activity-icon">💡</div>
+                    <div class="activity-content">
+                        <div class="activity-title">Hasil Analisis</div>
+                        <div class="activity-meta">
+                            {{ latest_analysis.total_need }} lokasi perlu penambahan PJU<br>
+                            <small>dari {{ latest_analysis.total_pju }} total PJU</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <div class="empty-icon">📭</div>
+                <p>Belum ada aktivitas</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="stats-section">
+        <h2 class="section-title">Aksi Cepat</h2>
+        <div class="action-buttons">
+            <a href="{{ url_for('upload') }}" class="btn btn-primary">
+                📤 Upload Dataset Baru
+            </a>
+            <a href="{{ url_for('history') }}" class="btn btn-secondary">
+                📂 Lihat Semua Analisis
+            </a>
+            <button onclick="editProfile()" class="btn btn-secondary">
+                ✏️ Edit Profil
+            </button>
+            <button onclick="changePassword()" class="btn btn-secondary">
+                🔒 Ubah Password
+            </button>
+            {% if current_user.role == 'admin' %}
+            <a href="{{ url_for('history') }}" class="btn btn-secondary">
+                ⚙️ Admin Panel
+            </a>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Account Actions -->
+    <div class="stats-section" style="border-top: 2px solid #ecf0f1; padding-top: 30px;">
+        <h2 class="section-title" style="color: #e74c3c;">Zona Berbahaya</h2>
+        <p style="color: #7f8c8d; margin-bottom: 20px;">
+            Tindakan di bawah ini bersifat permanen dan tidak dapat dibatalkan.
+        </p>
+        <div class="action-buttons">
+            <button onclick="deleteAccount()" class="btn btn-danger">
+                🗑️ Hapus Akun
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+function editProfile() {
+    alert('Fitur edit profil akan segera hadir!');
+    // TODO: Implement edit profile modal or redirect to edit page
+}
+
+function changePassword() {
+    alert('Fitur ubah password akan segera hadir!');
+    // TODO: Implement change password modal or redirect to change password page
+}
+
+function deleteAccount() {
+    const confirmation = confirm(
+        'PERINGATAN: Menghapus akun akan menghapus SEMUA data Anda termasuk semua analisis yang pernah dilakukan.\n\n' +
+        'Tindakan ini TIDAK DAPAT DIBATALKAN!\n\n' +
+        'Apakah Anda yakin ingin melanjutkan?'
+    );
+    
+    if (confirmation) {
+        const doubleConfirm = prompt('Ketik "HAPUS AKUN SAYA" untuk mengkonfirmasi:');
+        
+        if (doubleConfirm === 'HAPUS AKUN SAYA') {
+            // TODO: Implement account deletion API endpoint
+            alert('Fitur hapus akun akan segera diimplementasikan');
+            // fetch('/api/delete-account', { method: 'POST' })
+            //     .then(response => response.json())
+            //     .then(data => {
+            //         if (data.success) {
+            //             window.location.href = '/';
+            //         }
+            //     });
+        } else {
+            alert('Konfirmasi tidak sesuai. Akun tidak dihapus.');
+        }
+    }
+}
+</script>
+{% endblock %}

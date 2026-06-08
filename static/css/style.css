@@ -1,0 +1,7 @@
+:root {
+    --primary-teal: #1A6B7C;     /* Teal gelap - Primary */
+    --primary-cyan: #00BCD4;     /* Cyan terang - Secondary */
+    --accent-yellow: #FFE600;    /* Kuning cerah - Accent */
+    --bg-light: #F5F5F5;         /* Background terang */
+    --bg-gray: #E0E0E0;          /* Abu-abu muda */
+}

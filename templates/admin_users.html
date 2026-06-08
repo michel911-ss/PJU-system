@@ -1,0 +1,328 @@
+{% extends "base.html" %}
+
+{% block title %}Kelola User - Admin Panel{% endblock %}
+
+{% block extra_css %}
+<style>
+    .admin-container {
+        max-width: 1400px;
+        margin: 0 auto;
+        padding: 30px 20px;
+    }
+
+    .page-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 30px;
+    }
+
+    .page-title {
+        font-size: 32px;
+        font-weight: 700;
+        color: #2c3e50;
+    }
+
+    .btn {
+        padding: 12px 24px;
+        border: none;
+        border-radius: 8px;
+        font-weight: 600;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-block;
+        transition: all 0.3s;
+        font-size: 14px;
+    }
+
+    .btn-primary {
+        background: linear-gradient(135deg, #00BCD4 0%, #1A6B7C 100%);
+        color: white;
+    }
+
+    .btn-primary:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 5px 20px rgba(0, 188, 212, 0.4);
+    }
+
+    .btn-danger {
+        background: #e74c3c;
+        color: white;
+        padding: 8px 16px;
+        font-size: 13px;
+    }
+
+    .btn-danger:hover {
+        background: #c0392b;
+    }
+
+    .btn-secondary {
+        background: white;
+        color: #1A6B7C;
+        border: 2px solid #1A6B7C;
+        padding: 8px 16px;
+        font-size: 13px;
+    }
+
+    .btn-secondary:hover {
+        background: #1A6B7C;
+        color: white;
+    }
+
+    .users-table {
+        background: white;
+        border-radius: 15px;
+        padding: 30px;
+        box-shadow: 0 2px 15px rgba(0, 0, 0, 0.08);
+    }
+
+    .table-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 20px;
+        padding-bottom: 15px;
+        border-bottom: 2px solid #ecf0f1;
+    }
+
+    .search-box {
+        display: flex;
+        gap: 10px;
+    }
+
+    .search-input {
+        padding: 10px 15px;
+        border: 2px solid #ecf0f1;
+        border-radius: 8px;
+        font-size: 14px;
+        width: 300px;
+    }
+
+    .search-input:focus {
+        outline: none;
+        border-color: #00BCD4;
+    }
+
+    table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+
+    thead th {
+        background: #f8f9fa;
+        padding: 15px;
+        text-align: left;
+        font-weight: 600;
+        color: #2c3e50;
+        font-size: 13px;
+        text-transform: uppercase;
+        border-bottom: 2px solid #ecf0f1;
+    }
+
+    tbody td {
+        padding: 15px;
+        border-bottom: 1px solid #ecf0f1;
+        color: #2c3e50;
+        font-size: 14px;
+    }
+
+    tbody tr:hover {
+        background: #f8f9fa;
+    }
+
+    .role-badge {
+        padding: 6px 12px;
+        border-radius: 20px;
+        font-size: 12px;
+        font-weight: 600;
+        display: inline-block;
+    }
+
+    .role-super_admin {
+        background: linear-gradient(135deg, #eb3349 0%, #f45c43 100%);
+        color: white;
+    }
+
+    .role-manager {
+        background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        color: white;
+    }
+
+    .role-operator {
+        background: linear-gradient(135deg, #00BCD4 0%, #1A6B7C 100%);
+        color: white;
+    }
+
+    .role-viewer {
+        background: #95a5a6;
+        color: white;
+    }
+
+    .status-badge {
+        padding: 6px 12px;
+        border-radius: 20px;
+        font-size: 12px;
+        font-weight: 600;
+    }
+
+    .status-active {
+        background: #d4edda;
+        color: #155724;
+    }
+
+    .status-inactive {
+        background: #f8d7da;
+        color: #721c24;
+    }
+
+    .action-buttons {
+        display: flex;
+        gap: 8px;
+    }
+
+    .empty-state {
+        text-align: center;
+        padding: 60px 20px;
+        color: #7f8c8d;
+    }
+
+    .empty-icon {
+        font-size: 80px;
+        margin-bottom: 15px;
+        opacity: 0.3;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="admin-container">
+    <div class="page-header">
+        <h1 class="page-title">👥 Kelola User</h1>
+        <a href="{{ url_for('admin_create_user') }}" class="btn btn-primary">
+            ➕ Tambah User Baru
+        </a>
+    </div>
+
+    <div class="users-table">
+        <div class="table-header">
+            <h2 style="margin: 0; font-size: 18px; color: #2c3e50;">Daftar User</h2>
+            <div class="search-box">
+                <input type="text" id="searchInput" class="search-input" placeholder="🔍 Cari username atau email...">
+            </div>
+        </div>
+
+        {% if users %}
+        <table id="usersTable">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Username</th>
+                    <th>Email</th>
+                    <th>Nama Lengkap</th>
+                    <th>Role</th>
+                    <th>Status</th>
+                    <th>Dibuat</th>
+                    <th>Last Login</th>
+                    <th>Aksi</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for user in users %}
+                <tr>
+                    <td>{{ user.id }}</td>
+                    <td><strong>{{ user.username }}</strong></td>
+                    <td>{{ user.email }}</td>
+                    <td>{{ user.full_name or '-' }}</td>
+                    <td>
+                        <span class="role-badge role-{{ user.role }}">
+                            {% if user.role == 'super_admin' %}
+                                🔴 Super Admin
+                            {% elif user.role == 'manager' %}
+                                🟡 Manager
+                            {% elif user.role == 'operator' %}
+                                🔵 Operator
+                            {% else %}
+                                ⚪ Viewer
+                            {% endif %}
+                        </span>
+                    </td>
+                    <td>
+                        <span class="status-badge status-{{ 'active' if user.is_active else 'inactive' }}">
+                            {{ '✅ Aktif' if user.is_active else '❌ Nonaktif' }}
+                        </span>
+                    </td>
+                    <td>{{ user.created_at.strftime('%d %b %Y') if user.created_at else '-' }}</td>
+                    <td>{{ user.last_login.strftime('%d %b %Y') if user.last_login else 'Belum Login' }}</td>
+                    <td>
+                        <div class="action-buttons">
+                            <a href="{{ url_for('admin_edit_user', user_id=user.id) }}" class="btn btn-secondary">
+                                ✏️ Edit
+                            </a>
+                            {% if user.id != current_user.id %}
+                            <button onclick="deleteUser({{ user.id }}, '{{ user.username }}')" class="btn btn-danger">
+                                🗑️ Hapus
+                            </button>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="empty-state">
+            <div class="empty-icon">👥</div>
+            <h3>Belum Ada User</h3>
+            <p>Klik tombol "Tambah User Baru" untuk membuat user pertama</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+// Search functionality
+document.getElementById('searchInput').addEventListener('keyup', function() {
+    const searchTerm = this.value.toLowerCase();
+    const table = document.getElementById('usersTable');
+    const rows = table.getElementsByTagName('tbody')[0].getElementsByTagName('tr');
+    
+    for (let row of rows) {
+        const username = row.cells[1].textContent.toLowerCase();
+        const email = row.cells[2].textContent.toLowerCase();
+        
+        if (username.includes(searchTerm) || email.includes(searchTerm)) {
+            row.style.display = '';
+        } else {
+            row.style.display = 'none';
+        }
+    }
+});
+
+// Delete user
+function deleteUser(userId, username) {
+    if (!confirm(`Apakah Anda yakin ingin menghapus user "${username}"?\n\nUser yang dihapus akan dinonaktifkan (soft delete).`)) {
+        return;
+    }
+    
+    fetch(`/admin/users/${userId}/delete`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('✅ ' + data.message);
+            window.location.reload();
+        } else {
+            alert('❌ ' + (data.error || 'Gagal menghapus user'));
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('❌ Terjadi kesalahan');
+    });
+}
+</script>
+{% endblock %}

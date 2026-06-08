@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Logout - PJU System</title>
+</head>
+<body>
+    <div style="text-align: center; padding: 50px; font-family: Arial, sans-serif;">
+        <h2>✅ Logout Berhasil</h2>
+        <p>Anda akan dialihkan ke halaman login...</p>
+    </div>
+    
+    <script>
+        // Clear all history and redirect to login
+        (function() {
+            // Clear history
+            if (window.history && window.history.replaceState) {
+                // Replace entire history with login page
+                window.history.replaceState(null, null, "{{ url_for('login') }}");
+            }
+            
+            // Redirect after 1 second
+            setTimeout(function() {
+                window.location.replace("{{ url_for('login') }}");
+            }, 1000);
+        })();
+    </script>
+</body>
+</html>

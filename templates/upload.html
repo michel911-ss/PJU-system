@@ -1,0 +1,436 @@
+{% extends "base.html" %}
+
+{% block title %}Upload Dataset - PJU System{% endblock %}
+
+{% block extra_css %}
+<style>
+    .upload-container {
+        max-width: 900px;
+        margin: 30px auto;
+    }
+
+    .page-header {
+        text-align: center;
+        margin-bottom: 40px;
+    }
+
+    .page-icon {
+        font-size: 70px;
+        margin-bottom: 20px;
+    }
+
+    .page-title {
+        font-size: 32px;
+        font-weight: 700;
+        color: #2c3e50;
+        margin-bottom: 10px;
+    }
+
+    .page-subtitle {
+        color: #7f8c8d;
+        font-size: 16px;
+    }
+
+    .upload-card {
+        background: white;
+        border-radius: 15px;
+        box-shadow: 0 5px 30px rgba(0,0,0,0.1);
+        padding: 40px;
+        margin-bottom: 30px;
+    }
+
+    .form-group {
+        margin-bottom: 25px;
+    }
+
+    .form-label {
+        display: block;
+        margin-bottom: 10px;
+        color: #2c3e50;
+        font-weight: 600;
+        font-size: 16px;
+    }
+
+    .file-input-wrapper {
+        position: relative;
+        overflow: hidden;
+        display: inline-block;
+        width: 100%;
+    }
+
+    .file-input {
+        width: 100%;
+        padding: 15px;
+        border: 2px dashed #1A6B7C;
+        border-radius: 8px;
+        background: #f8f9fa;
+        cursor: pointer;
+        transition: all 0.3s;
+        text-align: center;
+        font-size: 14px;
+        color: #7f8c8d;
+    }
+
+    .file-input:hover {
+        border-color: #00BCD4;
+        background: #f0f1f5;
+    }
+
+    .file-hint {
+        font-size: 13px;
+        color: #7f8c8d;
+        margin-top: 8px;
+        display: block;
+    }
+
+    .file-preview {
+        display: none;
+        background: #e3f2fd;
+        border: 1px solid #90caf9;
+        border-radius: 8px;
+        padding: 15px;
+        margin-top: 15px;
+        align-items: center;
+        gap: 15px;
+    }
+
+    .file-preview.show {
+        display: flex;
+    }
+
+    .file-icon {
+        font-size: 32px;
+    }
+
+    .file-info {
+        flex: 1;
+    }
+
+    .file-name {
+        font-weight: 600;
+        color: #2c3e50;
+        margin-bottom: 3px;
+    }
+
+    .file-size {
+        font-size: 13px;
+        color: #7f8c8d;
+    }
+
+    .btn-remove {
+        background: none;
+        border: none;
+        color: #e74c3c;
+        font-size: 20px;
+        cursor: pointer;
+        padding: 5px 10px;
+        transition: transform 0.2s;
+    }
+
+    .btn-remove:hover {
+        transform: scale(1.2);
+    }
+
+    .progress-container {
+        display: none;
+        margin-top: 20px;
+    }
+
+    .progress-container.show {
+        display: block;
+    }
+
+    .progress-bar {
+        width: 100%;
+        height: 30px;
+        background: #ecf0f1;
+        border-radius: 15px;
+        overflow: hidden;
+        position: relative;
+    }
+
+    .progress-fill {
+        height: 100%;
+        background: linear-gradient(135deg, #00BCD4 0%, #1A6B7C 100%);
+        width: 0%;
+        transition: width 0.3s;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-weight: 600;
+        font-size: 14px;
+    }
+
+    .progress-text {
+        text-align: center;
+        margin-top: 10px;
+        color: #7f8c8d;
+        font-size: 14px;
+    }
+
+    .btn-group {
+        display: flex;
+        gap: 15px;
+        margin-top: 25px;
+    }
+
+    .btn {
+        flex: 1;
+        padding: 15px;
+        border: none;
+        border-radius: 8px;
+        font-size: 16px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s;
+        text-align: center;
+        text-decoration: none;
+        display: inline-block;
+    }
+
+    .btn-primary {
+        background: linear-gradient(135deg, #00BCD4 0%, #1A6B7C 100%);
+        color: white;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+        transform: translateY(-2px);
+        box-shadow: 0 5px 20px rgba(0, 102, 179, 0.4);
+    }
+
+    .btn-primary:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+
+    .btn-secondary {
+        background: #ecf0f1;
+        color: #2c3e50;
+    }
+
+    .btn-secondary:hover {
+        background: #d5d8dc;
+    }
+
+    .requirements-card {
+        background: #f8f9fa;
+        border-radius: 12px;
+        padding: 30px;
+        margin-bottom: 30px;
+    }
+
+    .requirements-title {
+        font-size: 20px;
+        font-weight: 700;
+        color: #2c3e50;
+        margin-bottom: 20px;
+    }
+
+    .requirements-list {
+        list-style: none;
+        padding: 0;
+    }
+
+    .requirements-list li {
+        margin-bottom: 15px;
+        padding-left: 30px;
+        position: relative;
+        line-height: 1.6;
+        color: #34495e;
+    }
+
+    .requirements-list li:before {
+        content: "✓";
+        position: absolute;
+        left: 0;
+        color: #27ae60;
+        font-weight: bold;
+        font-size: 18px;
+    }
+
+    .requirements-list ul {
+        margin-top: 10px;
+        list-style: none;
+        padding-left: 20px;
+    }
+
+    .requirements-list ul li:before {
+        content: "→";
+        color: #1A6B7C;
+    }
+
+    .code-inline {
+        background: #ecf0f1;
+        padding: 2px 8px;
+        border-radius: 4px;
+        font-family: 'Courier New', monospace;
+        font-size: 13px;
+        color: #e74c3c;
+    }
+
+    .template-section {
+        text-align: center;
+        margin-top: 30px;
+    }
+
+    .btn-template {
+        display: inline-block;
+        padding: 12px 30px;
+        background: white;
+        border: 2px solid #1A6B7C;
+        color: #1A6B7C;
+        border-radius: 8px;
+        text-decoration: none;
+        font-weight: 600;
+        transition: all 0.3s;
+    }
+
+    .btn-template:hover {
+        background: #1A6B7C;
+        color: white;
+        transform: translateY(-2px);
+        box-shadow: 0 5px 15px rgba(102, 126, 234, 0.3);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="upload-container">
+    <!-- Header -->
+    <div class="page-header">
+        <div class="page-icon">📤</div>
+        <h1 class="page-title">Upload Dataset PJU</h1>
+        <p class="page-subtitle">Upload file Excel atau CSV untuk analisis rekomendasi penambahan PJU</p>
+    </div>
+
+    <!-- Upload Form -->
+    <div class="upload-card">
+        <form method="POST" enctype="multipart/form-data" id="uploadForm">
+            <div class="form-group">
+                <label for="file" class="form-label">
+                    📁 Pilih File Dataset
+                </label>
+                <input type="file" 
+                       class="file-input" 
+                       id="file" 
+                       name="file" 
+                       accept=".xlsx,.xls,.csv"
+                       required>
+                <small class="file-hint">
+                    Format yang didukung: .xlsx, .xls, .csv (Maksimal 10MB)
+                </small>
+
+                <!-- File Preview -->
+                <div class="file-preview" id="filePreview">
+                    <span class="file-icon">📄</span>
+                    <div class="file-info">
+                        <div class="file-name" id="fileName"></div>
+                        <div class="file-size" id="fileSize"></div>
+                    </div>
+                    <button type="button" class="btn-remove" onclick="clearFile()">✕</button>
+                </div>
+            </div>
+
+            <!-- Progress Bar -->
+            <div class="progress-container" id="progressContainer">
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill">
+                        <span id="progressPercent">0%</span>
+                    </div>
+                </div>
+                <p class="progress-text" id="progressText">Memproses file...</p>
+            </div>
+
+            <!-- Buttons -->
+            <div class="btn-group">
+                <button type="submit" class="btn btn-primary" id="submitBtn">
+                    ⬆️ Upload dan Proses
+                </button>
+                <a href="{{ url_for('index') }}" class="btn btn-secondary">
+                    ← Kembali
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <!-- Requirements -->
+    <div class="requirements-card">
+        <h3 class="requirements-title">ℹ️ Persyaratan Dataset</h3>
+        <ul class="requirements-list">
+            <li>File harus berformat <span class="code-inline">.xlsx</span>, <span class="code-inline">.xls</span>, atau <span class="code-inline">.csv</span></li>
+            <li>Dataset harus memiliki kolom wajib berikut:
+                <ul>
+                    <li><span class="code-inline">TITIK KOORDINAT</span> - Koordinat latitude,longitude</li>
+                    <li><span class="code-inline">JENIS LAMPU</span> - Jenis lampu PJU (MERKURI/LED/PIJAR/SPIRAL)</li>
+                    <li><span class="code-inline">CLASS DAYA (WATT)</span> - Daya lampu dalam watt</li>
+                    <li><span class="code-inline">KETERANGAN</span> - Status lampu (NYALA/TIDAK NYALA)</li>
+                </ul>
+            </li>
+            <li>Ukuran file maksimal 10MB</li>
+            <li>Data harus bersih dari nilai kosong (null) pada kolom penting</li>
+        </ul>
+    </div>
+
+    <!-- Template Download -->
+    <div class="template-section">
+        <a href="{{ url_for('download_template') }}" class="btn btn-secondary">
+            📥 Download Template
+        </a>
+    </div>
+</div>
+
+<script>
+document.getElementById('file').addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    if (file) {
+        // Show file preview
+        document.getElementById('filePreview').classList.add('show');
+        document.getElementById('fileName').textContent = file.name;
+        
+        // Format file size
+        const sizeInMB = (file.size / (1024 * 1024)).toFixed(2);
+        document.getElementById('fileSize').textContent = `Ukuran: ${sizeInMB} MB`;
+        
+        // Validate file size
+        if (file.size > 10 * 1024 * 1024) {
+            alert('⚠️ Ukuran file terlalu besar! Maksimal 10MB');
+            clearFile();
+        }
+    }
+});
+
+function clearFile() {
+    document.getElementById('file').value = '';
+    document.getElementById('filePreview').classList.remove('show');
+}
+
+document.getElementById('uploadForm').addEventListener('submit', function(e) {
+    const submitBtn = document.getElementById('submitBtn');
+    const progressContainer = document.getElementById('progressContainer');
+    
+    // Disable button and show progress
+    submitBtn.disabled = true;
+    submitBtn.textContent = '⏳ Memproses...';
+    progressContainer.classList.add('show');
+    
+    // Simulate progress
+    let progress = 0;
+    const interval = setInterval(function() {
+        progress += Math.random() * 15;
+        if (progress > 90) progress = 90;
+        
+        const progressFill = document.getElementById('progressFill');
+        const progressPercent = document.getElementById('progressPercent');
+        
+        progressFill.style.width = progress + '%';
+        progressPercent.textContent = Math.round(progress) + '%';
+        
+        if (progress >= 90) {
+            clearInterval(interval);
+            document.getElementById('progressText').textContent = 'Hampir selesai...';
+        }
+    }, 500);
+});
+</script>
+{% endblock %}
