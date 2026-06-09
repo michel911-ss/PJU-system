@@ -48,10 +48,12 @@ app.config.from_object(config[env])
 
 # SQLite Configuration untuk Windows
 app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
+    'connect_args': {
+        'timeout': 30,
+        'check_same_thread': False
+    },
     'pool_pre_ping': True,
-    'pool_recycle': 3600,
-    'pool_size': 10,
-    'max_overflow': 20
+    'pool_recycle': 3600
 }
 
 
@@ -702,6 +704,37 @@ def process_and_save_analysis_optimized(df, user_id, original_filename, unique_f
             print(f"[V4.0] Training Decision Tree...")
             model.fit(X_train, y_train)
             
+            # ========================================
+            # 5-FOLD CROSS VALIDATION
+            # ========================================
+            print(f"\n[V4.0] ========== 5-FOLD CROSS VALIDATION ==========")
+            
+            cv_model = DecisionTreeClassifier(
+                max_depth=8,
+                min_samples_split=20,
+                min_samples_leaf=10,
+                class_weight='balanced',
+                random_state=42
+            )
+            
+            skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+            cv_scores = []
+            
+            for fold, (train_idx, val_idx) in enumerate(skf.split(X, y), 1):
+                X_fold_train, X_fold_val = X.iloc[train_idx], X.iloc[val_idx]
+                y_fold_train, y_fold_val = y.iloc[train_idx], y.iloc[val_idx]
+                
+                cv_model.fit(X_fold_train, y_fold_train)
+                fold_acc = accuracy_score(y_fold_val, cv_model.predict(X_fold_val))
+                cv_scores.append(fold_acc)
+                print(f"  Fold {fold}: {fold_acc:.4f}")
+            
+            cv_mean = np.mean(cv_scores)
+            cv_std  = np.std(cv_scores)
+            
+            print(f"CV Mean Accuracy : {cv_mean:.4f} ({cv_mean*100:.2f}%)")
+            print(f"CV Std Deviation : {cv_std:.4f} (±{cv_std*100:.2f}%)")
+            
             # Predict
             y_pred_train = model.predict(X_train)
             y_pred_test = model.predict(X_test)
@@ -721,6 +754,7 @@ def process_and_save_analysis_optimized(df, user_id, original_filename, unique_f
             print(f"Precision:      {precision:.4f}")
             print(f"Recall:         {recall:.4f}")
             print(f"F1-Score:       {f1:.4f}")
+            print(f"CV Accuracy:    {cv_mean:.4f} ± {cv_std:.4f}")
             
             # Confusion Matrix
             cm = confusion_matrix(y_test, y_pred_test)
