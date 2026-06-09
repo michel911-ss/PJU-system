@@ -701,6 +701,7 @@ def process_and_save_analysis_optimized(df, user_id, original_filename, unique_f
             model.fit(X_train, y_train)
             
             # ========================================
+            from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, confusion_matrix
             # 5-FOLD CROSS VALIDATION
             # ========================================
             print(f"\n[V4.0] ========== 5-FOLD CROSS VALIDATION ==========")
@@ -736,8 +737,7 @@ def process_and_save_analysis_optimized(df, user_id, original_filename, unique_f
             y_pred_test = model.predict(X_test)
             
             # Evaluate
-            from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, confusion_matrix
-            
+                        
             train_accuracy = accuracy_score(y_train, y_pred_train)
             test_accuracy = accuracy_score(y_test, y_pred_test)
             precision = precision_score(y_test, y_pred_test, zero_division=0)
