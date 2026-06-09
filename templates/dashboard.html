@@ -1655,6 +1655,19 @@ function reanalyzeFromDashboard() {
             }
         }, 400);
     };
+    function viewLocation(lat, lng, label) {
+    // Scroll ke peta
+    document.querySelector('#map').scrollIntoView({ behavior: 'smooth' });
+    
+    // Buka popup di marker yang sesuai
+    map.setView([lat, lng], 16);
+    
+    // Tambahkan marker sementara
+    L.popup()
+        .setLatLng([lat, lng])
+        .setContent('<b>' + label + '</b>')
+        .openOn(map);
+}
     
 })();
 </script>
