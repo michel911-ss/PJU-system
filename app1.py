@@ -46,12 +46,8 @@ app = Flask(__name__)
 env = os.environ.get('FLASK_ENV', 'development')
 app.config.from_object(config[env])
 
-# SQLite Configuration untuk Windows
+# Database Engine Options (compatible PostgreSQL & SQLite)
 app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
-    'connect_args': {
-        'timeout': 30,
-        'check_same_thread': False
-    },
     'pool_pre_ping': True,
     'pool_recycle': 3600
 }
