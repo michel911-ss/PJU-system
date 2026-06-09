@@ -1656,17 +1656,10 @@ function reanalyzeFromDashboard() {
         }, 400);
     };
     window.viewLocation = function(lat, lng, label) {
-    // Scroll ke peta
-    document.querySelector('#map').scrollIntoView({ behavior: 'smooth' });
+    window.focusLocation(lat, lng);
+    }
     
-    // Buka popup di marker yang sesuai
-    map.setView([lat, lng], 16);
-    
-    // Tambahkan marker sementara
-    L.popup()
-        .setLatLng([lat, lng])
-        .setContent('<b>' + label + '</b>')
-        .openOn(map);
+
 }
     
 })();
