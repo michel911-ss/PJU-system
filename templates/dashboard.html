@@ -1655,7 +1655,7 @@ function reanalyzeFromDashboard() {
             }
         }, 400);
     };
-    function viewLocation(lat, lng, label) {
+    window.viewLocation = function(lat, lng, label) {
     // Scroll ke peta
     document.querySelector('#map').scrollIntoView({ behavior: 'smooth' });
     
