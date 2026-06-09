@@ -48,12 +48,10 @@ app.config.from_object(config[env])
 
 # SQLite Configuration untuk Windows
 app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
-    'connect_args': {
-        'timeout': 30,
-        'check_same_thread': False
-    },
     'pool_pre_ping': True,
-    'pool_recycle': 3600
+    'pool_recycle': 3600,
+    'pool_size': 10,
+    'max_overflow': 20
 }
 
 

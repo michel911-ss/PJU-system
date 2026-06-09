@@ -4,7 +4,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 class Config:
-    SECRET_KEY = os.environ.get('SECRET_KEY') or 'ganti-ini-dengan-key-rahasia'
+    SECRET_KEY = os.environ.get('SECRET_KEY') or 'dev-key-ganti-ini'
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     UPLOAD_FOLDER = os.environ.get('UPLOAD_FOLDER', 'uploads')
     ALLOWED_EXTENSIONS = {'xlsx', 'xls', 'csv'}
@@ -17,12 +17,13 @@ class DevelopmentConfig(Config):
 
 class ProductionConfig(Config):
     DEBUG = False
-    MYSQL_HOST = os.environ.get('MYSQL_HOST', 'localhost')
-    MYSQL_USER = os.environ.get('MYSQL_USER')
-    MYSQL_PASSWORD = os.environ.get('MYSQL_PASSWORD')
-    MYSQL_DB = os.environ.get('MYSQL_DB')
-    SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL', '').replace(
-        'postgres://', 'postgresql://'
+    SQLALCHEMY_DATABASE_URI = (
+        f"mysql+pymysql://"
+        f"{os.environ.get('MYSQLUSER')}:"
+        f"{os.environ.get('MYSQLPASSWORD')}@"
+        f"{os.environ.get('MYSQLHOST')}:"
+        f"{os.environ.get('MYSQLPORT', '3306')}/"
+        f"{os.environ.get('MYSQLDATABASE')}?charset=utf8mb4"
     )
 
 config = {
