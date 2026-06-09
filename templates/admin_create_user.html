@@ -161,7 +161,6 @@
                     {% if current_user.role == 'super_admin' %}
                     <option value="manager">Manager - Supervisor</option>
                     <option value="super_admin">Super Admin - Full Access</option>
-                    <option value="viewer">Viewer - Read Only</option>
                     {% endif %}
                 </select>
 
@@ -196,8 +195,7 @@ function showRoleInfo() {
     const descriptions = {
         'operator': '📘 <strong>Operator:</strong> User standar yang hanya bisa melihat analisis mereka sendiri. Cocok untuk staff lapangan atau analis.',
         'manager': '📙 <strong>Manager:</strong> Dapat melihat analisis dari tim yang dibawahinya. Cocok untuk kepala bagian atau supervisor.',
-        'super_admin': '📕 <strong>Super Admin:</strong> Akses penuh ke semua fitur termasuk manajemen user. Hanya untuk IT atau pemilik sistem.',
-        'viewer': '📗 <strong>Viewer:</strong> Hanya bisa melihat dashboard (read-only), tidak bisa upload atau edit. Cocok untuk stakeholder eksternal.'
+        'super_admin': '📕 <strong>Super Admin:</strong> Akses penuh ke semua fitur termasuk manajemen user. Hanya untuk IT atau pemilik sistem.'
     };
     
     roleInfo.innerHTML = descriptions[role];
