@@ -17,8 +17,15 @@ class DevelopmentConfig(Config):
 
 class ProductionConfig(Config):
     DEBUG = False
-    SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL', '').replace(
-        'postgres://', 'postgresql://'
+    MYSQL_HOST     = os.environ.get('MYSQL_HOST', 'localhost')
+    MYSQL_USER     = os.environ.get('MYSQL_USER', 'pjusystem')
+    MYSQL_PASSWORD = os.environ.get('MYSQL_PASSWORD', '')
+    MYSQL_DB       = os.environ.get('MYSQL_DB', 'sistempju')
+    SQLALCHEMY_DATABASE_URI = (
+        f"mysql+pymysql://{os.environ.get('MYSQL_USER', 'pjusystem')}"
+        f":{os.environ.get('MYSQL_PASSWORD', '')}"
+        f"@{os.environ.get('MYSQL_HOST', 'localhost')}"
+        f"/{os.environ.get('MYSQL_DB', 'sistempju')}"
     )
 
 config = {
