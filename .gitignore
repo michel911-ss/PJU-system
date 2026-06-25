@@ -32,3 +32,6 @@ build/
 *.png
 *.jpg
 *.jpeg
+
+evaluasi_model_pju.py
+kd_graph.py
