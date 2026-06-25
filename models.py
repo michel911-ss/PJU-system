@@ -1,12 +1,3 @@
-"""
-Database Models for PJU System V3.0
-Using SQLAlchemy ORM with SQLite/PostgreSQL
-
-CHANGES IN V3.0:
-- Added fields to Analysis model (total_need_new_pju, total_need_repair, etc.)
-- Added fields to PJUData model (perlu_perbaikan, perlu_upgrade, etc.)
-- Added new KecamatanStats model
-"""
 
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import UserMixin
@@ -27,15 +18,13 @@ class User(UserMixin, db.Model):
     password_hash = db.Column(db.String(255), nullable=False)
     full_name = db.Column(db.String(120))
     
-    # Role & Access Control
-    role = db.Column(db.String(20), default='operator')  # super_admin, manager, operator, viewer
+    role = db.Column(db.String(20), default='operator')
     is_active = db.Column(db.Boolean, default=True)
     created_by = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
     
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     last_login = db.Column(db.DateTime)
     
-    # Relationships
     analyses = db.relationship('Analysis', backref='user', lazy=True, cascade='all, delete-orphan')
     created_users = db.relationship('User', backref=db.backref('creator', remote_side=[id]))
     
@@ -55,24 +44,19 @@ class User(UserMixin, db.Model):
         if self.role == 'super_admin':
             return True
         
-        # Manager bisa lihat analisis sendiri dan analisis dari operator yang dia buat
         elif self.role == 'manager':
-            # Analisis milik sendiri
             if analysis.user_id == self.id:
                 return True
             
-            # Analisis dari operator yang dibuat manager ini
             operator = User.query.get(analysis.user_id)
             if operator and operator.created_by == self.id:
                 return True
         
-        # Operator/viewer hanya bisa lihat milik sendiri
         return analysis.user_id == self.id
     
     def __repr__(self):
         return f'<User {self.username} - Role: {self.role}>'
 
-# ==================== ANALYSIS MODEL (V3.0 UPDATED) ====================
 
 class Analysis(db.Model):
     __tablename__ = 'analyses'
@@ -107,7 +91,6 @@ class Analysis(db.Model):
     total_clusters = db.Column(db.Integer, default=0)          # Jumlah cluster terdeteksi
     total_isolated = db.Column(db.Integer, default=0)          # Jumlah titik terisolir
     
-    # Relationships
     pju_data = db.relationship('PJUData', backref='analysis', lazy=True, cascade='all, delete-orphan')
     priority_areas = db.relationship('PriorityArea', backref='analysis', lazy=True, cascade='all, delete-orphan')
     feature_importance = db.relationship('FeatureImportance', backref='analysis', lazy=True, cascade='all, delete-orphan')
@@ -148,7 +131,6 @@ class Analysis(db.Model):
     def __repr__(self):
         return f'<Analysis {self.filename} - Status: {self.status}>'
 
-# ==================== PJU DATA MODEL (V3.0 UPDATED) ====================
 
 class PJUData(db.Model):
     __tablename__ = 'pju_data'
@@ -177,17 +159,14 @@ class PJUData(db.Model):
     predicted_need = db.Column(db.Integer)
     priority_score = db.Column(db.Integer)
     
-    # Kolom analisis spatial (sudah ada sebelumnya)
     gap_prioritas = db.Column(db.Boolean, default=False)
     buffer_prioritas = db.Column(db.Boolean, default=False)
     hotspot_score = db.Column(db.Float, default=0.0)
     
-    # ✅ V3.0 NEW FIELDS - Kategori Analisis
     perlu_perbaikan = db.Column(db.Boolean, default=False)           # Lampu mati perlu diperbaiki
     perlu_upgrade = db.Column(db.Boolean, default=False)             # Lampu tua perlu upgrade ke LED
     perlu_peningkatan_daya = db.Column(db.Boolean, default=False)    # Daya rendah perlu dinaikkan
     
-    # ✅ V3.0 NEW FIELDS - Spatial Analysis
     isolated_area = db.Column(db.Boolean, default=False)             # Area terisolir (DBSCAN outlier)
     underserved_area = db.Column(db.Boolean, default=False)          # Kecamatan underserved
     cluster_id = db.Column(db.Integer, default=-1)                   # ID cluster dari DBSCAN
@@ -214,11 +193,9 @@ class PJUData(db.Model):
             'rasio_pencahayaan': float(self.rasio_pencahayaan) if self.rasio_pencahayaan else 0.0,
             'predicted_need': self.predicted_need,
             'priority_score': self.priority_score,
-            # Spatial fields
             'gap_prioritas': self.gap_prioritas,
             'buffer_prioritas': self.buffer_prioritas,
             'hotspot_score': float(self.hotspot_score) if self.hotspot_score else 0.0,
-            # V3.0 new fields
             'perlu_perbaikan': self.perlu_perbaikan,
             'perlu_upgrade': self.perlu_upgrade,
             'perlu_peningkatan_daya': self.perlu_peningkatan_daya,
@@ -230,7 +207,6 @@ class PJUData(db.Model):
     def __repr__(self):
         return f'<PJUData {self.kode_pju} - Need: {self.predicted_need}>'
 
-# ==================== PRIORITY AREA MODEL ====================
 
 class PriorityArea(db.Model):
     __tablename__ = 'priority_areas'
@@ -265,7 +241,6 @@ class PriorityArea(db.Model):
     def __repr__(self):
         return f'<PriorityArea Rank {self.rank} - Score: {self.priority_score}>'
 
-# ==================== FEATURE IMPORTANCE MODEL ====================
 
 class FeatureImportance(db.Model):
     __tablename__ = 'feature_importance'
@@ -289,7 +264,6 @@ class FeatureImportance(db.Model):
     def __repr__(self):
         return f'<FeatureImportance {self.feature_name}: {self.importance_score:.4f}>'
 
-# ==================== KECAMATAN STATS MODEL (V3.0 NEW) ====================
 
 class KecamatanStats(db.Model):
     __tablename__ = 'kecamatan_stats'
@@ -314,13 +288,11 @@ class KecamatanStats(db.Model):
     pju_per_km2 = db.Column(db.Float, default=0.0)
     is_underserved = db.Column(db.Boolean, default=False)
     
-    # Bounding Box (untuk visualisasi peta)
     lat_min = db.Column(db.Float)
     lat_max = db.Column(db.Float)
     lng_min = db.Column(db.Float)
     lng_max = db.Column(db.Float)
     
-    # Timestamps
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     def to_dict(self):
         return {
@@ -345,7 +317,6 @@ class KecamatanStats(db.Model):
     def __repr__(self):
         return f'<KecamatanStats {self.kecamatan}: {self.total_pju} PJU>'
 
-# ==================== HELPER FUNCTIONS ====================
 
 def init_db(app):
     """Initialize database with app context"""

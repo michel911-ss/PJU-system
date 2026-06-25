@@ -1,7 +1,3 @@
-"""
-PJU System - Main Application
-Production-Ready Flask App with SQLite Integration
-"""
 
 import os
 import time as time_module
@@ -20,33 +16,24 @@ from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_sc
 from functools import wraps
 import pytz
 
-# Import models and config
 from models import db, User, Analysis, PJUData, PriorityArea, FeatureImportance, KecamatanStats
 from config import config
 from sqlalchemy.orm import joinedload
 
-# ========== EXPERT LABELING THRESHOLDS ==========
-# Fixed thresholds untuk consistency antara upload dan reanalyze
-# Calibrated based on data analysis:
-#   - Dataset: 2506 PJU
-#   - Total Risk Q75: 41.3, Q60: 35.4
-#   - Mean: 33.5, Range: 14-100
+# EXPERT LABELING THRESHOLDS
+
 EXPERT_LABELING_USE_QUANTILE = True
 EXPERT_LABELING_QUANTILE_HIGH = 0.75
 EXPERT_LABELING_QUANTILE_MEDIUM = 0.60
 EXPERT_LABELING_SPATIAL_THRESHOLD = 50.0
 
 print(f"[CONFIG] Using QUANTILE-BASED thresholds with rounding for consistency")
-# ================================================
 
-# Initialize Flask app
 app = Flask(__name__)
 
-# Load configuration
 env = os.environ.get('FLASK_ENV', 'development')
 app.config.from_object(config[env])
 
-# SQLite Configuration untuk Windows
 app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
     'pool_pre_ping': True,
     'pool_recycle': 3600,
@@ -55,7 +42,6 @@ app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
 }
 
 
-# Initialize extensions
 db.init_app(app)
 migrate = Migrate(app, db)
 login_manager = LoginManager()
@@ -64,7 +50,6 @@ login_manager.login_view = 'login'
 login_manager.login_message = 'Silakan login terlebih dahulu untuk mengakses halaman ini.'
 login_manager.login_message_category = 'warning'
 
-# ========== TEMPLATE FILTERS ==========
 
 @app.template_filter('local_datetime')
 def local_datetime_filter(dt, timezone='Asia/Makassar'):
@@ -72,11 +57,9 @@ def local_datetime_filter(dt, timezone='Asia/Makassar'):
     if dt is None:
         return '-'
     
-    # Jika datetime belum timezone-aware, anggap sebagai UTC
     if dt.tzinfo is None:
         dt = pytz.utc.localize(dt)
     
-    # Convert ke timezone lokal
     local_tz = pytz.timezone(timezone)
     local_dt = dt.astimezone(local_tz)
     
@@ -110,7 +93,6 @@ def local_time_filter(dt, timezone='Asia/Makassar'):
     
     return local_dt.strftime('%H:%M')  # ✅ BENAR
 
-# Create necessary folders
 UPLOAD_FOLDER = app.config.get('UPLOAD_FOLDER', 'uploads')
 RESULTS_FOLDER = 'results'
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
@@ -127,12 +109,10 @@ def no_cache(view):
         return response
     return no_cache_view
 
-# User loader for Flask-Login
 @login_manager.user_loader
 def load_user(user_id):
     return User.query.get(int(user_id))
 
-# Helper functions
 def allowed_file(filename):
     """Check if file extension is allowed"""
     return '.' in filename and \
@@ -144,7 +124,6 @@ def get_unique_filename(filename):
     timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
     return f"{name}_{timestamp}{ext}"
 
-# ========== AUTHENTICATION ROUTES ==========
 
 @app.route('/login', methods=['GET', 'POST'])
 @no_cache
@@ -177,24 +156,21 @@ def login():
 
 @app.route('/logout')
 @login_required
-@no_cache  # Tambahkan ini setelah verify tidak error
+@no_cache
 def logout():
     """User logout"""
     logout_user()
     flash('Anda telah logout.', 'info')
     return redirect(url_for('login'))
 
-# ========== MAIN ROUTES ==========
 
 @app.route('/')
 def index():
     """Home/Landing page"""
     if current_user.is_authenticated:
-        # Get latest analysis for this user
         latest_analysis = Analysis.query.filter_by(user_id=current_user.id)\
             .order_by(Analysis.created_at.desc()).first()
         
-        # Get statistics
         total_analyses = Analysis.query.filter_by(user_id=current_user.id).count()
         
         return render_template('index.html', 
@@ -225,12 +201,11 @@ def upload():
             flash('Format file tidak didukung. Gunakan .xlsx, .xls, atau .csv', 'error')
             return redirect(request.url)
         
-        filepath = None  # Initialize untuk cleanup
+        filepath = None
         
         try:
             start_time = time_module.time()
             
-            # Save uploaded file
             original_filename = file.filename
             unique_filename = get_unique_filename(file.filename)
             filepath = os.path.join(UPLOAD_FOLDER, unique_filename)
@@ -238,7 +213,6 @@ def upload():
             
             print(f"[UPLOAD] File saved: {filepath}")
             
-            # Read file
             if filepath.endswith('.csv'):
                 df = pd.read_csv(filepath)
             else:
@@ -246,7 +220,6 @@ def upload():
             
             print(f"[UPLOAD] Dataset loaded: {len(df)} rows")
             
-            # Validate columns
             required_columns = ['TITIK KOORDINAT', 'JENIS LAMPU', 'CLASS DAYA (WATT)', 'KETERANGAN']
             missing_columns = [col for col in required_columns if col not in df.columns]
             
@@ -256,7 +229,6 @@ def upload():
                     os.remove(filepath)
                 return redirect(request.url)
             
-            # PROCESS DATA
             print(f"[UPLOAD] Starting analysis...")
             
             result_filename, created_analysis_id = process_and_save_analysis_optimized(
@@ -265,10 +237,8 @@ def upload():
             
             print(f"[UPLOAD] Analysis function returned ID: {created_analysis_id}")
             
-            # CRITICAL: COMMIT & VERIFY
-            db.session.commit()  # Pastikan semua perubahan dari proses sudah commit
+            db.session.commit()
             
-            # Ambil object Analysis dengan nama berbeda (hindari konflik)
             created_analysis = Analysis.query.get(created_analysis_id)
             
             if not created_analysis:
@@ -276,14 +246,12 @@ def upload():
             
             print(f"[UPLOAD] Analysis verified: ID={created_analysis.id}, Total PJU={created_analysis.total_pju}")
             
-            # Update processing time
             processing_time = time_module.time() - start_time
             created_analysis.processing_time = processing_time
             db.session.commit()
             
             print(f"[UPLOAD] Processing time updated: {processing_time:.2f}s")
             
-            # Clean up uploaded file
             if filepath and os.path.exists(filepath):
                 os.remove(filepath)
                 print(f"[UPLOAD] Cleaned up: {filepath}")
@@ -299,7 +267,6 @@ def upload():
             
             db.session.rollback()
             
-            # Clean up file
             if filepath and os.path.exists(filepath):
                 try:
                     os.remove(filepath)
@@ -309,10 +276,8 @@ def upload():
             flash(f'❌ Error saat memproses file: {str(e)}', 'error')
             return redirect(request.url)
     
-    # GET request - show form
     return render_template('upload.html')
 
-# ========== OPTIMIZED ANALYSIS FUNCTION ==========
 
 def process_and_save_analysis_optimized(df, user_id, original_filename, unique_filename):
     """
@@ -326,13 +291,11 @@ def process_and_save_analysis_optimized(df, user_id, original_filename, unique_f
     """
 
     try:
-        # ==== PREPROCESSING ====
         initial_rows = len(df)
         df = df.dropna()
         df = df.drop_duplicates()
         
         print(f"[V4.0] Data loaded: {len(df)} rows")        
-        # ==== ENCODING ====
         encoding_maps = {
             'JENIS LAMPU': {'MERKURI': 1, 'LED': 2, 'PIJAR': 3, 'SPIRAL': 4},
             'KATEGORI LAMPU': {'PELEPAS GAS': 1, 'NON PELEPAS GAS': 0},
@@ -344,7 +307,6 @@ def process_and_save_analysis_optimized(df, user_id, original_filename, unique_f
             if col in df.columns:
                 df[col] = df[col].str.upper().map(mapping).fillna(-1).astype(int)
         
-        # ==== SPLIT COORDINATES ====
         if 'latitude' not in df.columns or 'longitude' not in df.columns:
             if ',' in str(df['TITIK KOORDINAT'].iloc[0]):
                 df[['latitude', 'longitude']] = df['TITIK KOORDINAT'].str.split(',', expand=True)
@@ -355,9 +317,7 @@ def process_and_save_analysis_optimized(df, user_id, original_filename, unique_f
             df['longitude'] = pd.to_numeric(df['longitude'], errors='coerce')
             df = df.dropna(subset=['latitude', 'longitude'])
         
-        # ========================================
-        # STEP 1: FEATURE ENGINEERING
-        # ========================================
+        # 1: FEATURE ENGINEERING
         print(f"\n[V4.0] ========== FEATURE ENGINEERING ==========")
         
         coordinates = df[['latitude', 'longitude']].values
@@ -428,7 +388,6 @@ def process_and_save_analysis_optimized(df, user_id, original_filename, unique_f
                 print(f"[V4.0 ERROR] Row {i} failed: {str(e)}")
                 return (0, 0.0, 0.0, 0.0, 0.0, 0.0, 1, False, False, 0.0, 0.0)
         
-        # Calculate spatial features
         print("[V4.0] Calculating spatial features...")
         spatial_results = []
         for i, row in df.iterrows():
@@ -437,7 +396,6 @@ def process_and_save_analysis_optimized(df, user_id, original_filename, unique_f
                 result = (0, 0.0, 0.0, 0.0, 0.0, 0.0, 1, False, False, 0.0, 0.0)
             spatial_results.append(result)
         
-        # Assign to DataFrame
         df['kepadatan'] = [r[0] for r in spatial_results]
         df['daya_rata_rata'] = [r[1] for r in spatial_results]
         df['prop_tidak_nyala'] = [r[2] for r in spatial_results]
@@ -454,7 +412,6 @@ def process_and_save_analysis_optimized(df, user_id, original_filename, unique_f
         
         print(f"[V4.0] Spatial features calculated: {len(spatial_results)} rows")
         
-        # CLUSTERING ANALYSIS
         from sklearn.cluster import DBSCAN
         
         print(f"[V4.0] Running DBSCAN clustering...")
@@ -466,7 +423,6 @@ def process_and_save_analysis_optimized(df, user_id, original_filename, unique_f
         cluster_count = len(set(clustering.labels_)) - (1 if -1 in clustering.labels_ else 0)
         print(f"[V4.0] Clusters: {cluster_count}, Isolated: {isolated_count}")
         
-        # ANALISIS KECAMATAN
         print(f"[V4.0] Analyzing per kecamatan...")
         kecamatan_stats = df.groupby('KECAMATAN').agg({
             'NO': 'count',
@@ -500,7 +456,6 @@ def process_and_save_analysis_optimized(df, user_id, original_filename, unique_f
         
         print(f"[V4.0] Kecamatan underserved: {len(underserved_kec)} dari {len(kecamatan_stats)}")
         
-        # DOMAIN FEATURES (Binary flags untuk ML)
         print(f"[V4.0] Creating domain features...")
         df['is_mati'] = (df['KETERANGAN'] == 0).astype(int)
         df['is_merkuri'] = (df['JENIS LAMPU'] == 1).astype(int)
@@ -520,21 +475,16 @@ def process_and_save_analysis_optimized(df, user_id, original_filename, unique_f
         df['kepadatan_rendah'] = (df['kepadatan'] < 2).astype(int)
         df['kepadatan_sangat_rendah'] = (df['kepadatan'] == 0).astype(int)
         
-        # Kategori perbaikan/upgrade (BUKAN untuk penambahan!)
         df['perlu_perbaikan'] = df['is_mati']
         df['perlu_upgrade'] = df['is_old_lamp']
         df['perlu_peningkatan_daya'] = df['is_low_power']
         
         print(f"[V4.0] Domain features created")
         
-        # ========================================
-        # STEP 2: EXPERT LABELING (IMPROVED - NO DATA LEAKAGE)
-        # ========================================
+        # 2: EXPERT LABELING
         print(f"\n[V4.0] ========== EXPERT LABELING (AGGREGATED SCORING) ==========")
 
-        # ========================================
-        # A. BUAT RISK SCORES (Aggregated dari multiple factors)
-        # ========================================
+        # A. BUAT RISK SCORES
 
         # 1. SPATIAL RISK SCORE (0-100)
         # Semakin tinggi = semakin perlu PJU tambahan
@@ -579,23 +529,14 @@ def process_and_save_analysis_optimized(df, user_id, original_filename, unique_f
 
         print(f"[V4.0] Condition Risk - Min: {df['condition_risk'].min():.1f}, Max: {df['condition_risk'].max():.1f}, Mean: {df['condition_risk'].mean():.1f}")
 
-        # ========================================
         # B. KOMBINASI RISK SCORES
-        # ========================================
 
         # Total risk = Spatial (70%) + Condition (30%)
-        # Karena fokus utama adalah SPATIAL analysis untuk penambahan
         df['total_risk'] = (df['spatial_risk'] * 0.7) + (df['condition_risk'] * 0.3)
 
         print(f"[V4.0] Total Risk - Min: {df['total_risk'].min():.1f}, Max: {df['total_risk'].max():.1f}, Mean: {df['total_risk'].mean():.1f}")
 
-        # ========================================
         # C. CREATE LABEL DENGAN DYNAMIC THRESHOLD
-        # ========================================
-
-        # Hitung threshold berdasarkan distribusi data
-        # Kita ambil top 20-30% sebagai "perlu penambahan"
-        # USING FIXED THRESHOLDS untuk consistency dengan reanalyze
 
         # Calculate quantile
         threshold_high_raw = df['total_risk'].quantile(EXPERT_LABELING_QUANTILE_HIGH)
@@ -618,9 +559,7 @@ def process_and_save_analysis_optimized(df, user_id, original_filename, unique_f
             ((df['total_risk'] >= threshold_medium) & (df['spatial_risk'] >= spatial_threshold))
         ).astype(int)
 
-        # ========================================
         # D. SUMMARY
-        # ========================================
 
         expert_positive = df['expert_label'].sum()
         expert_negative = (df['expert_label'] == 0).sum()
@@ -629,7 +568,6 @@ def process_and_save_analysis_optimized(df, user_id, original_filename, unique_f
         print(f"  - Positive (perlu penambahan): {expert_positive} ({expert_positive/len(df)*100:.1f}%)")
         print(f"  - Negative (tidak perlu): {expert_negative} ({expert_negative/len(df)*100:.1f}%)")
 
-        # Validate: Harus ada kedua kelas
         if df['expert_label'].nunique() < 2:
             print(f"[V4.0 WARNING] Only one class in labels! Adjusting threshold...")
             # Fallback: paksa ambil top 20%
@@ -642,28 +580,22 @@ def process_and_save_analysis_optimized(df, user_id, original_filename, unique_f
             print(f"  - Positive: {expert_positive} ({expert_positive/len(df)*100:.1f}%)")
             print(f"  - Negative: {expert_negative} ({expert_negative/len(df)*100:.1f}%)")
         
-        # ========================================
-        # STEP 3: DECISION TREE TRAINING
-        # ========================================
+        # 3: DECISION TREE TRAINING
         print(f"\n[V4.0] ========== DECISION TREE TRAINING ==========")
         
-        # Define features untuk ML
         ml_features = [
             # Koordinat
             'latitude', 'longitude',
             
-            # Spatial features
             'kepadatan', 'daya_rata_rata',
             'prop_tidak_nyala', 'prop_old_lamps', 'hotspot_score',
             'rasio_pencahayaan',
             'isolated_area', 'underserved_area',
             
-            # Domain features
             'JENIS LAMPU', 'CLASS DAYA (WATT)',
             'is_mati', 'is_old_lamp', 'is_low_power'
         ]
         
-        # Pastikan semua features ada
         available_features = [f for f in ml_features if f in df.columns]
         
         X = df[available_features]
@@ -674,7 +606,6 @@ def process_and_save_analysis_optimized(df, user_id, original_filename, unique_f
         print(f"[V4.0] Positive class: {y.sum()} ({y.sum()/len(y)*100:.1f}%)")
         print(f"[V4.0] Negative class: {(y==0).sum()} ({(y==0).sum()/len(y)*100:.1f}%)")
         
-        # Check class balance
         if y.nunique() < 2:
             print(f"[V4.0 WARNING] Only one class in target! Using expert labels as final prediction.")
             df['predicted_need'] = df['expert_label']
@@ -682,32 +613,28 @@ def process_and_save_analysis_optimized(df, user_id, original_filename, unique_f
             model = None
             feature_importance_df = None
         else:
-            # Train-test split
             X_train, X_test, y_train, y_test = train_test_split(
                 X, y, test_size=0.3, random_state=42, stratify=y
             )
             
             print(f"[V4.0] Train set: {len(X_train)}, Test set: {len(X_test)}")
             
-            # Train Decision Tree
             from sklearn.tree import DecisionTreeClassifier
             
             model = DecisionTreeClassifier(
-                max_depth=8,                # Cukup dalam untuk capture patterns
-                min_samples_split=20,       # Minimal 20 samples untuk split
-                min_samples_leaf=10,        # Minimal 10 samples per leaf
-                class_weight='balanced',    # Handle class imbalance
+                max_depth=8,                
+                min_samples_split=20,       
+                min_samples_leaf=10,        
+                class_weight='balanced',    
                 random_state=42
             )
             
             print(f"[V4.0] Training Decision Tree...")
             model.fit(X_train, y_train)
             
-            # Predict
             y_pred_train = model.predict(X_train)
             y_pred_test = model.predict(X_test)
             
-            # Evaluate
             from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, confusion_matrix
             
             train_accuracy = accuracy_score(y_train, y_pred_train)
@@ -723,14 +650,12 @@ def process_and_save_analysis_optimized(df, user_id, original_filename, unique_f
             print(f"Recall:         {recall:.4f}")
             print(f"F1-Score:       {f1:.4f}")
             
-            # Confusion Matrix
             cm = confusion_matrix(y_test, y_pred_test)
             print(f"\nConfusion Matrix:")
             print(f"                Predicted NO  Predicted YES")
             print(f"Actual NO       {cm[0][0]:8d}      {cm[0][1]:8d}")
             print(f"Actual YES      {cm[1][0]:8d}      {cm[1][1]:8d}")
             
-            # Feature Importance
             feature_importance_df = pd.DataFrame({
                 'feature': available_features,
                 'importance': model.feature_importances_
@@ -740,46 +665,36 @@ def process_and_save_analysis_optimized(df, user_id, original_filename, unique_f
             for idx, row in feature_importance_df.head(10).iterrows():
                 print(f"  {row['feature']:30} {row['importance']:.4f}")
             
-            # ========================================
-            # STEP 4: ML PREDICTION (Final Decision!)
-            # ========================================
+            # 4: ML PREDICTION (Final Decision!)
             print(f"\n[V4.0] ========== ML PREDICTION ==========")
             
-            # Model MEMUTUSKAN, bukan rule!
             df['predicted_need'] = model.predict(X)
             
             accuracy = test_accuracy
         
-        # ========================================
-        # STEP 5: PRIORITY SCORING (Untuk Ranking)
-        # ========================================
+        # 5: PRIORITY SCORING (Untuk Ranking)
         print(f"\n[V4.0] ========== PRIORITY SCORING ==========")
         
-        # Priority score untuk ranking (bukan untuk keputusan!)
         df['priority_score'] = 0.0
         
-        # Spatial factors
         df.loc[df['gap_category'] == 3, 'priority_score'] += 8.0
         df.loc[df['kepadatan'] < 2, 'priority_score'] += 6.0
         df.loc[df['isolated_area'] == 1, 'priority_score'] += 7.0
         df.loc[df['underserved_area'] == 1, 'priority_score'] += 5.0
         df.loc[df['gap_category'] == 2, 'priority_score'] += 4.0
         
-        # Condition factors (bonus)
         df.loc[df['is_mati'] == 1, 'priority_score'] += 3.0
         df.loc[df['is_old_lamp'] == 1, 'priority_score'] += 2.0
         df.loc[df['is_low_power'] == 1, 'priority_score'] += 1.5
         df.loc[df['hotspot_score'] >= 7, 'priority_score'] += 2.0
         df.loc[df['buffer_prioritas'] == True, 'priority_score'] += 3.0
         
-        # Normalize
         max_score = df['priority_score'].max()
         if max_score > 10:
             df['priority_score'] = (df['priority_score'] / max_score * 10).round(1)
         else:
             df['priority_score'] = df['priority_score'].clip(0, 10).round(1)
         
-        # Kriteria terpenuhi
         # df['kriteria_terpenuhi'] = ''
         # df.loc[df['is_mati'] == 1, 'kriteria_terpenuhi'] += 'LAMPU_MATI;'
         # df.loc[df['gap_large'] == 1, 'kriteria_terpenuhi'] += 'GAP_BESAR;'
@@ -794,9 +709,7 @@ def process_and_save_analysis_optimized(df, user_id, original_filename, unique_f
         # df.loc[df['isolated_area'] == 1, 'kriteria_terpenuhi'] += 'AREA_TERISOLIR;'
         # df.loc[df['underserved_area'] == 1, 'kriteria_terpenuhi'] += 'KEC_UNDERSERVED;'
         
-        # ========================================
         # SUMMARY
-        # ========================================
         print(f"\n[V4.0] ========== SUMMARY ==========")
         count_need = df['predicted_need'].sum()
         count_no_need = (df['predicted_need'] == 0).sum()
@@ -810,9 +723,7 @@ def process_and_save_analysis_optimized(df, user_id, original_filename, unique_f
         print(f"Perlu Upgrade (Tua): {count_upgrade} ({count_upgrade/len(df)*100:.1f}%)")
         print(f"Model Accuracy: {accuracy:.4f}")
         
-        # ========================================
         # SAVE TO DATABASE
-        # ========================================
         result_filename = f"result_v4_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
         
         new_analysis = Analysis(
@@ -836,7 +747,6 @@ def process_and_save_analysis_optimized(df, user_id, original_filename, unique_f
         db.session.add(new_analysis)
         db.session.flush()
         
-        # Save PJU Data
         print(f"[V4.0] New analysis created with ID: {new_analysis.id}")
         pju_data_list = []
         for idx, row in df.iterrows():
@@ -875,10 +785,8 @@ def process_and_save_analysis_optimized(df, user_id, original_filename, unique_f
         
         db.session.bulk_save_objects(pju_data_list)
         
-        # Save Priority Areas - ALL with priority_score >= 7
         PriorityArea.query.filter_by(analysis_id=new_analysis.id).delete()
         
-        # Filter HIGH priority only (score >= 7) instead of top 20
         priority_df = df[
             (df['predicted_need'] == 1) & 
             (df['priority_score'] >= 7)
@@ -901,7 +809,6 @@ def process_and_save_analysis_optimized(df, user_id, original_filename, unique_f
             except Exception as e:
                 print(f"[V4.0 WARNING] Failed to save PriorityArea rank {rank}: {str(e)}")
         
-        # Save Feature Importance
         FeatureImportance.query.filter_by(analysis_id=new_analysis.id).delete()
         
         if feature_importance_df is not None:
@@ -914,7 +821,6 @@ def process_and_save_analysis_optimized(df, user_id, original_filename, unique_f
                 )
                 db.session.add(fi)
         
-        # Save Kecamatan Stats (if model exists)
         try:
             from models import KecamatanStats
             
@@ -943,7 +849,6 @@ def process_and_save_analysis_optimized(df, user_id, original_filename, unique_f
         except Exception as e:
             print(f"[V4.0 WARNING] Failed to save kecamatan stats: {str(e)}")
         
-        # Commit with retry
         import time
         max_retries = 5
         for attempt in range(max_retries):
@@ -976,37 +881,28 @@ def dashboard(analysis_id):
     try:
         analysis = Analysis.query.get_or_404(analysis_id)
         
-        # Check access based on role
         if not current_user.can_view_analysis(analysis):
             flash('Anda tidak memiliki akses ke analisis ini!', 'error')
             return redirect(url_for('history'))
         
-        # Get PJU data
         pju_data = PJUData.query.filter_by(analysis_id=analysis_id).all()
         
-        # Get priority areas - HIGH priority only (score >= 7)
-        # Show ALL high priority areas, not limited to top N
         priority_areas = PriorityArea.query.filter_by(analysis_id=analysis_id)\
             .filter(PriorityArea.priority_score >= 7)\
             .order_by(PriorityArea.priority_score.desc(), PriorityArea.rank).all()
         
-        # Get feature importance
         feature_importance = FeatureImportance.query.filter_by(analysis_id=analysis_id)\
             .order_by(FeatureImportance.rank).all()
         
-        # Get kecamatan stats
         kecamatan_stats = KecamatanStats.query.filter_by(analysis_id=analysis_id).all()
         
-        # Calculate average coordinates for map center
         if pju_data and len(pju_data) > 0:
             avg_lat = sum(p.latitude for p in pju_data) / len(pju_data)
             avg_lon = sum(p.longitude for p in pju_data) / len(pju_data)
         else:
             avg_lat, avg_lon = 0, 0
         
-        # ========================================
         # CALCULATE STATS SUMMARY FROM PJU DATA
-        # ========================================
         stats_summary = {
             'total_pju': len(pju_data),
             'need_new': 0,
@@ -1022,16 +918,11 @@ def dashboard(analysis_id):
             stats_summary['need_upgrade'] = sum(1 for p in pju_data if hasattr(p, 'perlu_upgrade') and p.perlu_upgrade)
             stats_summary['isolated'] = sum(1 for p in pju_data if hasattr(p, 'isolated_area') and p.isolated_area)
             
-            # Count unique clusters (excluding -1 = isolated)
             cluster_ids = set(p.cluster_id for p in pju_data if hasattr(p, 'cluster_id') and p.cluster_id != -1)
             stats_summary['clusters'] = len(cluster_ids)
         
-        # ========================================
-        # GET SELECTED PJU WITH ERROR HANDLING
-        # ========================================
         selected_pju = None
         
-        # Try from priority areas
         if priority_areas and len(priority_areas) > 0:
             try:
                 first_priority = priority_areas[0]
@@ -1043,21 +934,17 @@ def dashboard(analysis_id):
                 print(f"[WARNING] Failed to get priority area: {e}")
                 selected_pju = None
         
-        # Fallback: Get first PJU that needs addition
         if not selected_pju and pju_data and len(pju_data) > 0:
             try:
                 selected_pju = next((p for p in pju_data if p.predicted_need == 1), None)
             except Exception as e:
                 print(f"[WARNING] Failed to get PJU with predicted_need: {e}")
         
-        # Fallback: Get first PJU
         if not selected_pju and pju_data and len(pju_data) > 0:
             selected_pju = pju_data[0]
         
-        # CV Accuracy
         cv_accuracy = analysis.accuracy if analysis.accuracy is not None else 0.0
         
-        # Convert kecamatan_stats to JSON-serializable format
         kecamatan_stats_json = []
         if kecamatan_stats:
             for kec in kecamatan_stats:
@@ -1076,7 +963,6 @@ def dashboard(analysis_id):
                     'avg_kepadatan': float(kec.avg_kepadatan)
                 })
         
-        # Convert pju_data for convex hull (only essential fields)
         pju_data_json = []
         if pju_data:
             for pju in pju_data:
@@ -1117,20 +1003,15 @@ def history():
     per_page = app.config.get('ITEMS_PER_PAGE', 10)
     
     if current_user.role == 'super_admin':
-        # Super Admin lihat SEMUA analisis
         analyses = Analysis.query\
             .options(joinedload(Analysis.user))\
             .order_by(Analysis.created_at.desc())\
             .paginate(page=page, per_page=per_page, error_out=False)
     
     elif current_user.role == 'manager':
-        # Manager lihat:
-        # 1. Analisis sendiri
-        # 2. Analisis dari operator yang dia buat
         
-        # Get IDs dari operator yang dibuat manager ini
         operator_ids = [u.id for u in User.query.filter_by(created_by=current_user.id).all()]
-        operator_ids.append(current_user.id)  # Tambah ID manager sendiri
+        operator_ids.append(current_user.id)
         
         analyses = Analysis.query\
             .filter(Analysis.user_id.in_(operator_ids))\
@@ -1139,7 +1020,6 @@ def history():
             .paginate(page=page, per_page=per_page, error_out=False)
     
     else:
-        # Operator/Viewer hanya lihat analisis sendiri
         analyses = Analysis.query\
             .filter_by(user_id=current_user.id)\
             .options(joinedload(Analysis.user))\
@@ -1165,16 +1045,14 @@ def profile():
 @no_cache
 def admin_panel():
     """Admin panel - only accessible by super_admin"""
-    if current_user.role != 'super_admin':  # ✅ UPDATE: Check role instead of string
+    if current_user.role != 'super_admin':  
         flash('Anda tidak memiliki akses ke halaman ini!', 'error')
         return redirect(url_for('index'))
     
-    # Get statistics
     total_users = User.query.count()
     total_analyses = Analysis.query.count()
     total_pju = db.session.query(db.func.sum(Analysis.total_pju)).scalar() or 0
     
-    # Get all users with their analysis count
     users = User.query.all()
     user_stats = []
     for user in users:
@@ -1188,7 +1066,6 @@ def admin_panel():
             'latest_analysis': latest_analysis
         })
     
-    # Get recent activities (last 10 analyses from all users)
     recent_activities = Analysis.query\
         .order_by(Analysis.created_at.desc())\
         .limit(10).all()
@@ -1200,7 +1077,6 @@ def admin_panel():
                          user_stats=user_stats,
                          recent_activities=recent_activities)
 
-# ========== USER MANAGEMENT ROUTES (ADMIN ONLY) ==========
 @app.cli.command('create-superadmin')
 def create_superadmin():
     """Create initial super admin account"""
@@ -1209,12 +1085,10 @@ def create_superadmin():
     password = input("Password: ")
     full_name = input("Full Name: ")
     
-    # Check if user exists
     if User.query.filter_by(username=username).first():
         print("❌ Username already exists!")
         return
     
-    # Create super admin
     admin = User(
         username=username,
         email=email,
@@ -1233,18 +1107,13 @@ def create_superadmin():
 @no_cache
 def admin_users():
     """Manage users - Admin and Manager can access"""
-    # ✅ Super Admin dan Manager bisa akses
     if current_user.role not in ['super_admin', 'manager']:
         flash('Anda tidak memiliki akses ke halaman ini!', 'error')
         return redirect(url_for('index'))
     
     if current_user.role == 'super_admin':
-        # Super Admin lihat SEMUA user
         users = User.query.order_by(User.created_at.desc()).all()
     else:
-        # Manager hanya lihat:
-        # 1. Dirinya sendiri
-        # 2. Operator yang dia buat
         users = User.query.filter(
             db.or_(
                 User.id == current_user.id,  # Diri sendiri
@@ -1259,7 +1128,6 @@ def admin_users():
 @no_cache
 def admin_create_user():
     """Create new user - Admin and Manager can create"""
-    # ✅ Super Admin dan Manager bisa akses
     if current_user.role not in ['super_admin', 'manager']:
         flash('Anda tidak memiliki akses!', 'error')
         return redirect(url_for('index'))
@@ -1271,17 +1139,14 @@ def admin_create_user():
         full_name = request.form.get('full_name')
         role = request.form.get('role', 'operator')
         
-        # ✅ Manager HANYA bisa buat Operator
         if current_user.role == 'manager' and role != 'operator':
             flash('Manager hanya bisa membuat user dengan role Operator!', 'error')
             return redirect(request.url)
         
-        # Validation
         if not all([username, email, password]):
             flash('Semua field wajib diisi!', 'error')
             return redirect(request.url)
         
-        # Check if user exists
         if User.query.filter_by(username=username).first():
             flash('Username sudah digunakan!', 'error')
             return redirect(request.url)
@@ -1290,13 +1155,12 @@ def admin_create_user():
             flash('Email sudah terdaftar!', 'error')
             return redirect(request.url)
         
-        # Create new user
         user = User(
             username=username,
             email=email,
             full_name=full_name,
             role=role,
-            created_by=current_user.id  # ✅ Catat siapa yang buat user ini
+            created_by=current_user.id
         )
         user.set_password(password)
         
@@ -1319,7 +1183,6 @@ def admin_edit_user(user_id):
     
     user = User.query.get_or_404(user_id)
     
-    # ✅ Manager hanya bisa edit operator yang dia buat
     if current_user.role == 'manager':
         if user.created_by != current_user.id and user.id != current_user.id:
             flash('Anda tidak bisa mengedit user ini!', 'error')
@@ -1329,13 +1192,11 @@ def admin_edit_user(user_id):
         user.full_name = request.form.get('full_name', user.full_name)
         user.email = request.form.get('email', user.email)
         
-        # ✅ Manager tidak bisa ubah role
         if current_user.role == 'super_admin':
             user.role = request.form.get('role', user.role)
         
         user.is_active = request.form.get('is_active') == 'on'
         
-        # Update password if provided
         new_password = request.form.get('new_password')
         if new_password:
             user.set_password(new_password)
@@ -1355,19 +1216,13 @@ def admin_delete_user(user_id):
     if current_user.role != 'super_admin':
         return jsonify({'error': 'Access denied'}), 403
     
-    # Prevent deleting yourself
     if user_id == current_user.id:
         return jsonify({'error': 'Tidak bisa menghapus akun sendiri!'}), 400
     
     user = User.query.get_or_404(user_id)
     
-    # Option 1: Soft delete (deactivate)
     user.is_active = False
     db.session.commit()
-    
-    # Option 2: Hard delete (uncomment if needed)
-    # db.session.delete(user)
-    # db.session.commit()
     
     return jsonify({'success': True, 'message': f'User {user.username} berhasil dihapus'})
 
@@ -1380,17 +1235,14 @@ def data_management(analysis_id):
     """View and manage PJU data"""
     analysis = Analysis.query.get_or_404(analysis_id)
     
-    # Check access
     if analysis.user_id != current_user.id and current_user.role != 'admin':
         flash('Anda tidak memiliki akses ke data ini!', 'error')
         return redirect(url_for('history'))
     
-    # Get search parameters
     search = request.args.get('search', '')
     page = request.args.get('page', 1, type=int)
     per_page = 50  # Show 50 rows per page
     
-    # Query with search
     query = PJUData.query.filter_by(analysis_id=analysis_id)
     
     if search:
@@ -1420,7 +1272,6 @@ def api_pju_item(pju_id):
     pju = PJUData.query.get_or_404(pju_id)
     analysis = Analysis.query.get(pju.analysis_id)
     
-    # Check access
     if analysis.user_id != current_user.id and current_user.role != 'admin':
         return jsonify({'error': 'Access denied'}), 403
     
@@ -1428,7 +1279,6 @@ def api_pju_item(pju_id):
         return jsonify(pju.to_dict())
     
     elif request.method == 'PUT':
-        # Update PJU data
         data = request.json
         
         try:
@@ -1452,7 +1302,6 @@ def api_pju_item(pju_id):
         try:
             db.session.delete(pju)
             
-            # Update analysis totals
             analysis.total_pju = PJUData.query.filter_by(analysis_id=analysis.id).count()
             
             db.session.commit()
@@ -1469,7 +1318,6 @@ def api_add_pju(analysis_id):
     """Add new PJU data point"""
     analysis = Analysis.query.get_or_404(analysis_id)
     
-    # Check access
     if analysis.user_id != current_user.id and current_user.role != 'admin':
         return jsonify({'error': 'Access denied'}), 403
     
@@ -1497,7 +1345,6 @@ def api_add_pju(analysis_id):
         
         db.session.add(new_pju)
         
-        # Update analysis totals
         analysis.total_pju += 1
         
         db.session.commit()
@@ -1531,8 +1378,6 @@ def reanalyze(analysis_id):
             return jsonify({'error': 'Tidak ada data PJU untuk dianalisis'}), 400
 
         # ── 1. LOAD DATA ──────────────────────────────────────────────
-        # db_id disimpan sebagai KOLOM BIASA, index di-reset ke 0-based
-        # KRITIS: index harus 0-based agar KDTree neighbor exclusion benar
         data_dict = {
             'db_id':             [p.id for p in pju_data_list],
             'latitude':          [p.latitude for p in pju_data_list],
@@ -1544,11 +1389,11 @@ def reanalyze(analysis_id):
         }
 
         df = pd.DataFrame(data_dict)
-        df = df.reset_index(drop=True)  # index = 0, 1, 2, ... (KRITIS)
+        df = df.reset_index(drop=True) 
 
         print(f"[REANALYZE V4.1] Loaded {len(df)} rows, index: {df.index[0]}..{df.index[-1]}")
 
-        # ── 2. SPATIAL FEATURES ───────────────────────────────────────
+        # 2. SPATIAL FEATURES 
         coordinates = df[['latitude', 'longitude']].values
         kdtree = KDTree(coordinates)
 
@@ -1557,13 +1402,11 @@ def reanalyze(analysis_id):
         GAP_THRESHOLD_50M = 0.00045
 
         def calculate_spatial_features(i, row):
-            # i = posisi array (0-based), SAMA dengan upload
             distances, neighbors = kdtree.query(
                 [row['latitude'], row['longitude']], k=min(50, len(df))
             )
 
             neighbors_100m = neighbors[distances <= RADIUS_100M]
-            # exclude self: i adalah posisi array, neighbors juga posisi array → BENAR
             neighbors_100m = neighbors_100m[neighbors_100m != i]
 
             nearest_distance = distances[1] if len(distances) > 1 else 999
@@ -1573,7 +1416,7 @@ def reanalyze(analysis_id):
                 daya_rata_rata    = df.iloc[neighbors_100m]['CLASS DAYA (WATT)'].mean()
                 prop_tidak_nyala  = (df.iloc[neighbors_100m]['KETERANGAN'] == 0).mean() * 100
                 prop_pelepas_gas  = (df.iloc[neighbors_100m]['JENIS LAMPU'] == 1).mean() * 100
-                rasio_pencahayaan = df.iloc[neighbors_100m]['CLASS DAYA (WATT)'].sum() / kepadatan
+                rasio_pencahayaan = df.iloc[neighbors_100m]['CLASS DAYA (WATT)'].sum() /
                 old_lamps         = ((df.iloc[neighbors_100m]['JENIS LAMPU'] == 1) |
                                      (df.iloc[neighbors_100m]['JENIS LAMPU'] == 3)).sum()
                 prop_old_lamps    = (old_lamps / len(neighbors_100m)) * 100
@@ -1607,14 +1450,13 @@ def reanalyze(analysis_id):
 
         print(f"[REANALYZE V4.1] Calculating spatial features...")
         spatial_results = []
-        # enumerate untuk dapat posisi array (i), bukan db_id
         for i, (_, row) in enumerate(df.iterrows()):
             result = calculate_spatial_features(i, row)
             if result is None:
                 result = (0, 0.0, 0.0, 0.0, 0.0, 0.0, 1, False, False, 0.0, 0.0)
             spatial_results.append(result)
 
-        # ── 3. ASSIGN SPATIAL RESULTS ────────────────────────────────
+        # 3. ASSIGN SPATIAL RESULTS
         df['kepadatan']           = [r[0]       for r in spatial_results]
         df['daya_rata_rata']      = [r[1]       for r in spatial_results]
         df['prop_tidak_nyala']    = [r[2]       for r in spatial_results]
@@ -1630,7 +1472,7 @@ def reanalyze(analysis_id):
 
         print(f"[REANALYZE V4.1] Spatial features done")
 
-        # ── 4. DBSCAN CLUSTERING ──────────────────────────────────────
+        # 4. DBSCAN CLUSTERING
         print(f"[REANALYZE V4.1] Running DBSCAN...")
         clustering = DBSCAN(eps=0.0018, min_samples=3).fit(coordinates)
         df['cluster_id']    = clustering.labels_
@@ -1638,7 +1480,7 @@ def reanalyze(analysis_id):
         cluster_count = len(set(clustering.labels_)) - (1 if -1 in clustering.labels_ else 0)
         print(f"[REANALYZE V4.1] Clusters: {cluster_count}, Isolated: {df['isolated_area'].sum()}")
 
-        # ── 5. KECAMATAN ANALYSIS ─────────────────────────────────────
+        # 5. KECAMATAN ANALYSIS
         print(f"[REANALYZE V4.1] Analyzing kecamatan...")
         kecamatan_stats = df.groupby('KECAMATAN').agg({
             'latitude':  ['min', 'max'],
@@ -1646,16 +1488,10 @@ def reanalyze(analysis_id):
             'kepadatan': 'mean'
         }).reset_index()
 
-        # FIX: flatten MultiIndex columns dulu, LALU rename
-        # Setelah groupby+agg+reset_index, columns jadi MultiIndex:
-        # [('KECAMATAN',''), ('latitude','min'), ('latitude','max'), ...]
-        # Harus di-flatten dulu sebelum diberi nama baru
         kecamatan_stats.columns = [
             'kecamatan', 'lat_min', 'lat_max', 'lng_min', 'lng_max', 'avg_kepadatan'
         ]
 
-        # FIX: rename kecamatan_counts ke lowercase SEBELUM merge
-        # karena kecamatan_stats sudah pakai 'kecamatan' (lowercase)
         kecamatan_counts = df.groupby('KECAMATAN').size().reset_index(name='total_pju')
         kecamatan_counts = kecamatan_counts.rename(columns={'KECAMATAN': 'kecamatan'})
         kecamatan_stats = kecamatan_stats.merge(kecamatan_counts, on='kecamatan', how='left')
@@ -1679,7 +1515,7 @@ def reanalyze(analysis_id):
         df['underserved_area'] = df['KECAMATAN'].isin(underserved_kec).astype(int)
         print(f"[REANALYZE V4.1] Underserved: {len(underserved_kec)} dari {len(kecamatan_stats)}")
 
-        # ── 6. DOMAIN FEATURES ────────────────────────────────────────
+        # 6. DOMAIN FEATURES
         df['is_mati']     = (df['KETERANGAN'] == 0).astype(int)
         df['is_old_lamp'] = ((df['JENIS LAMPU'] == 1) | (df['JENIS LAMPU'] == 3)).astype(int)
         df['is_low_power'] = (
@@ -1693,7 +1529,7 @@ def reanalyze(analysis_id):
         df['perlu_upgrade']          = df['is_old_lamp']
         df['perlu_peningkatan_daya'] = df['is_low_power']
 
-        # ── 7. EXPERT LABELING ────────────────────────────────────────
+        # 7. EXPERT LABELING
         df['spatial_risk'] = 0.0
         df.loc[df['gap_category']    == 3, 'spatial_risk'] += 40
         df.loc[df['gap_category']    == 2, 'spatial_risk'] += 25
@@ -1736,7 +1572,7 @@ def reanalyze(analysis_id):
         expert_pos = df['expert_label'].sum()
         print(f"[REANALYZE V4.1] Expert labels: {expert_pos} positive ({expert_pos/len(df)*100:.1f}%)")
 
-        # ── 8. PRIORITY SCORE ────────────────────────────────────────
+        # 8. PRIORITY SCORE
         df['priority_score'] = 0.0
         df.loc[df['gap_category']     == 3, 'priority_score'] += 8.0
         df.loc[df['kepadatan']         < 2,  'priority_score'] += 6.0
@@ -1755,7 +1591,7 @@ def reanalyze(analysis_id):
         else:
             df['priority_score'] = df['priority_score'].clip(0, 10).round(1)
 
-        # ── 9. DECISION TREE ─────────────────────────────────────────
+        # 9. DECISION TREE
         ml_features = [
             'latitude', 'longitude',
             'kepadatan', 'daya_rata_rata',
@@ -1800,10 +1636,9 @@ def reanalyze(analysis_id):
         pred_count = df['predicted_need'].sum()
         print(f"[REANALYZE V4.1] Predictions: {pred_count} positive ({pred_count/len(df)*100:.1f}%)")
 
-        # ── 10. UPDATE DATABASE ───────────────────────────────────────
+        # 10. UPDATE DATABASE
         print(f"[REANALYZE V4.1] Updating database...")
 
-        # Mapping db_id → posisi array untuk update yang aman
         db_id_to_idx = {int(row['db_id']): idx for idx, row in df.iterrows()}
 
         for pju in pju_data_list:
@@ -1829,7 +1664,6 @@ def reanalyze(analysis_id):
             pju.underserved_area       = bool(row['underserved_area'])
             pju.cluster_id             = int(row['cluster_id'])
 
-        # Update analysis stats
         analysis.total_pju     = len(df)
         analysis.accuracy      = accuracy
         analysis.total_need    = int(df['predicted_need'].sum())
@@ -1838,7 +1672,6 @@ def reanalyze(analysis_id):
         analysis.priority_medium = int(((df['priority_score'] >= 5) & (df['priority_score'] < 8)).sum())
         analysis.priority_low    = int((df['priority_score'] < 5).sum())
 
-        # Update priority areas
         PriorityArea.query.filter_by(analysis_id=analysis_id).delete()
         priority_df = df[
             (df['predicted_need'] == 1) &
@@ -1860,7 +1693,6 @@ def reanalyze(analysis_id):
                     prop_tidak_nyala=float(row['prop_tidak_nyala'])
                 ))
 
-        # Update feature importance
         FeatureImportance.query.filter_by(analysis_id=analysis_id).delete()
         if model is not None:
             fi_df = pd.DataFrame({
@@ -1876,11 +1708,8 @@ def reanalyze(analysis_id):
                     rank=rank
                 ))
 
-        # Update kecamatan stats
         KecamatanStats.query.filter_by(analysis_id=analysis_id).delete()
         for _, kec_row in kecamatan_stats.iterrows():
-            # Filter df pakai kolom 'KECAMATAN' (uppercase) di df,
-            # cocokkan dengan nilai 'kecamatan' (lowercase column name) di kecamatan_stats
             kec_data = df[df['KECAMATAN'] == kec_row['kecamatan']]
             db.session.add(KecamatanStats(
                 analysis_id=analysis_id,
@@ -1899,11 +1728,9 @@ def reanalyze(analysis_id):
                 lng_max=float(kec_row['lng_max'])
             ))
 
-        # Update processing time
         processing_time = time_module.time() - start_time
         analysis.processing_time = processing_time
 
-        # Commit dengan retry
         import time
         max_retries = 5
         for attempt in range(max_retries):
@@ -1941,7 +1768,7 @@ def reanalyze(analysis_id):
         traceback.print_exc()
         return jsonify({'error': f'Error saat analisis ulang: {str(e)}'}), 500
 
-# ========== API ROUTES ==========
+# API ROUTES 
 
 @app.route('/api/analysis/<int:analysis_id>')
 @login_required
@@ -2015,35 +1842,28 @@ def download_excel(analysis_id):
     
     analysis = Analysis.query.get_or_404(analysis_id)
     
-    # Check access
     if analysis.user_id != current_user.id and current_user.role != 'admin':
         flash('Anda tidak memiliki akses ke analisis ini!', 'error')
         return redirect(url_for('history'))
     
-    # Get data
     pju_data = PJUData.query.filter_by(analysis_id=analysis_id).all()
     priority_areas = PriorityArea.query.filter_by(analysis_id=analysis_id)\
         .order_by(PriorityArea.rank).all()
     
-    # Create workbook
     wb = openpyxl.Workbook()
     
-    # === SHEET 1: RINGKASAN ===
     ws1 = wb.active
     ws1.title = "Ringkasan"
     
-    # Styling
     header_fill = PatternFill(start_color="00BCD4", end_color="00BCD4", fill_type="solid")
     header_font = Font(bold=True, color="FFFFFF", size=12)
     title_font = Font(bold=True, size=14)
     
-    # Title
     ws1['A1'] = "LAPORAN ANALISIS REKOMENDASI PJU"
     ws1['A1'].font = Font(bold=True, size=16)
     ws1.merge_cells('A1:D1')
     ws1['A1'].alignment = Alignment(horizontal='center')
     
-    # Info Analisis
     row = 3
     ws1[f'A{row}'] = "INFORMASI ANALISIS"
     ws1[f'A{row}'].font = title_font
@@ -2052,7 +1872,7 @@ def download_excel(analysis_id):
     row += 1
     info_data = [
         ['Nama File:', analysis.original_filename],
-        ['Tanggal Analisis:', local_datetime_filter(analysis.created_at)],  # ✅ FIX INI
+        ['Tanggal Analisis:', local_datetime_filter(analysis.created_at)],
         ['Dianalisis oleh:', analysis.user.username],
         ['Algoritma:', analysis.algorithm],
         ['Jumlah Fitur:', str(analysis.features_used)],
@@ -2065,7 +1885,6 @@ def download_excel(analysis_id):
         ws1[f'B{row}'] = value
         row += 1
     
-    # Hasil Analisis
     row += 1
     ws1[f'A{row}'] = "HASIL ANALISIS"
     ws1[f'A{row}'].font = title_font
@@ -2085,7 +1904,6 @@ def download_excel(analysis_id):
         ws1[f'B{row}'] = value
         row += 1
     
-    # Distribusi Prioritas
     row += 1
     ws1[f'A{row}'] = "DISTRIBUSI PRIORITAS"
     ws1[f'A{row}'].font = title_font
@@ -2104,14 +1922,11 @@ def download_excel(analysis_id):
         ws1[f'B{row}'] = value
         row += 1
     
-    # Adjust column width
     ws1.column_dimensions['A'].width = 25
     ws1.column_dimensions['B'].width = 40
     
-    # === SHEET 2: DATA LENGKAP ===
     ws2 = wb.create_sheet("Data Lengkap")
     
-    # Headers
     headers = [
         'No', 'Kode PJU', 'Alamat', 'Kecamatan', 'Latitude', 'Longitude',
         'Jenis Lampu', 'Daya (W)', 'Status', 'Kepadatan',
@@ -2125,7 +1940,6 @@ def download_excel(analysis_id):
         cell.font = header_font
         cell.alignment = Alignment(horizontal='center')
     
-    # Data
     jenis_lampu_map = {0: 'UNKNOWN', 1: 'MERKURI', 2: 'LED', 3: 'PIJAR', 4: 'SPIRAL'}
     
     for idx, pju in enumerate(pju_data, 2):
@@ -2145,22 +1959,18 @@ def download_excel(analysis_id):
         ws2.cell(row=idx, column=14, value=pju.priority_score)
         ws2.cell(row=idx, column=15, value='PERLU' if pju.predicted_need == 1 else 'TIDAK PERLU')
         
-        # Color code prediction
         pred_cell = ws2.cell(row=idx, column=15)
         if pju.predicted_need == 1:
             pred_cell.fill = PatternFill(start_color="FFCCCC", end_color="FFCCCC", fill_type="solid")
         else:
             pred_cell.fill = PatternFill(start_color="CCFFCC", end_color="CCFFCC", fill_type="solid")
     
-    # Adjust column widths
     for col in range(1, 16):
         ws2.column_dimensions[openpyxl.utils.get_column_letter(col)].width = 15
     ws2.column_dimensions['C'].width = 30  # Alamat
     
-    # === SHEET 3: AREA PRIORITAS ===
     ws3 = wb.create_sheet("Area Prioritas")
     
-    # Headers
     headers3 = [
         'Rank', 'Kode PJU', 'Alamat', 'Kecamatan', 'Latitude', 'Longitude',
         'Priority Score', 'Kepadatan', 'Lampu Mati (%)'
@@ -2172,7 +1982,6 @@ def download_excel(analysis_id):
         cell.font = header_font
         cell.alignment = Alignment(horizontal='center')
     
-    # Data
     for idx, area in enumerate(priority_areas, 2):
         ws3.cell(row=idx, column=1, value=area.rank)
         ws3.cell(row=idx, column=2, value=area.kode_pju)
@@ -2184,25 +1993,21 @@ def download_excel(analysis_id):
         ws3.cell(row=idx, column=8, value=area.kepadatan)
         ws3.cell(row=idx, column=9, value=round(area.prop_tidak_nyala, 1))
         
-        # Highlight top 3
         if area.rank <= 3:
             for col in range(1, 10):
                 ws3.cell(row=idx, column=col).fill = PatternFill(
                     start_color="FFE6E6", end_color="FFE6E6", fill_type="solid"
                 )
     
-    # Adjust column widths
     for col in range(1, 10):
         ws3.column_dimensions[openpyxl.utils.get_column_letter(col)].width = 15
     ws3.column_dimensions['C'].width = 30  # Alamat
     
-    # Save to BytesIO
     excel_file = BytesIO()
     wb.save(excel_file)
     excel_file.seek(0)
     
-    # Generate filename dengan timezone lokal
-    filename = f"Analisis_PJU_{local_date_filter(analysis.created_at).replace(' ', '_')}.xlsx"  # ✅ FIX INI JUGA
+    filename = f"Analisis_PJU_{local_date_filter(analysis.created_at).replace(' ', '_')}.xlsx"
     
     return send_file(
         excel_file,
@@ -2218,16 +2023,13 @@ def download_template():
     import openpyxl
     from openpyxl.styles import Font, PatternFill, Alignment
     
-    # Create workbook
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "Template Dataset PJU"
     
-    # Styling
     header_fill = PatternFill(start_color="00BCD4", end_color="00BCD4", fill_type="solid")
     header_font = Font(bold=True, color="FFFFFF", size=11)
     
-    # Headers (sesuai format yang dibutuhkan sistem)
     headers = [
         'NO',
         'KODE PJU',
@@ -2245,14 +2047,12 @@ def download_template():
         'JENIS SAMBUNGAN PJU'
     ]
     
-    # Write headers
     for col, header in enumerate(headers, 1):
         cell = ws.cell(row=1, column=col, value=header)
         cell.fill = header_fill
         cell.font = header_font
         cell.alignment = Alignment(horizontal='center', vertical='center')
     
-    # Add example data (3 rows)
     example_data = [
         [1, 'TDO01-0001', 'REREWOKAN', 'TONDANO BARAT', '2023-03-06', '1.304357 124.909374', 
          'MERKURI', 'PELEPAS GAS', 50, 50, 100, 37.5, 'NYALA', 'ABONEMEN'],
@@ -2267,7 +2067,6 @@ def download_template():
             cell = ws.cell(row=row_idx, column=col_idx, value=value)
             cell.alignment = Alignment(horizontal='left', vertical='center')
     
-    # Add instructions sheet
     ws2 = wb.create_sheet("Petunjuk Pengisian")
     ws2['A1'] = "PETUNJUK PENGISIAN TEMPLATE DATASET PJU"
     ws2['A1'].font = Font(bold=True, size=14, color="00BCD4")
@@ -2314,7 +2113,6 @@ def download_template():
         if instruction.startswith("✅"):
             ws2[f'A{idx}'].font = Font(color="27ae60")
     
-    # Adjust column widths
     ws.column_dimensions['A'].width = 8
     ws.column_dimensions['B'].width = 15
     ws.column_dimensions['C'].width = 20
@@ -2332,7 +2130,6 @@ def download_template():
     
     ws2.column_dimensions['A'].width = 80
     
-    # Save to BytesIO
     excel_file = BytesIO()
     wb.save(excel_file)
     excel_file.seek(0)
@@ -2346,7 +2143,6 @@ def download_template():
         download_name=filename
     )
 
-# ========== DECISION EXPLAINER API ==========
 
 @app.route('/api/explain/<int:analysis_id>/<kode_pju>')
 @login_required
@@ -2362,14 +2158,11 @@ def explain_pju_decision(analysis_id, kode_pju):
     - recommendation: Text rekomendasi
     """
     try:
-        # Get analysis
         analysis = Analysis.query.get_or_404(analysis_id)
         
-        # Security check
         if analysis.user_id != current_user.id:
             return jsonify({'error': 'Unauthorized'}), 403
         
-        # Get PJU data
         pju = PJUData.query.filter_by(
             analysis_id=analysis_id,
             kode_pju=kode_pju
@@ -2378,12 +2171,10 @@ def explain_pju_decision(analysis_id, kode_pju):
         if not pju:
             return jsonify({'error': 'PJU not found'}), 404
         
-        # Get feature importance for this analysis
         feature_importances = FeatureImportance.query.filter_by(
             analysis_id=analysis_id
         ).order_by(FeatureImportance.importance_score.desc()).all()
         
-        # Build explanation
         explanation = build_decision_explanation(pju, feature_importances, analysis)
         
         return jsonify({
@@ -2414,11 +2205,10 @@ def build_decision_explanation(pju, feature_importances, analysis):
     """
     
     # ========== DEFINE THRESHOLDS ==========
-    # Threshold yang digunakan dalam expert labeling dan ML
     THRESHOLDS = {
         'kepadatan_low': 2,
         'kepadatan_very_low': 1,
-        'distance_far': 50,           # meter
+        'distance_far': 50,           
         'hotspot_high': 7,
         'hotspot_medium': 4,
         'prop_mati_high': 50,
@@ -2612,249 +2402,6 @@ def build_decision_explanation(pju, feature_importances, analysis):
     recommendation = generate_recommendation(pju, rules_met, analysis)
     
     # ========== CALCULATE CONFIDENCE ==========
-    # Simple confidence based on number of critical/high rules
-    critical_count = sum(1 for r in rules_met if r['severity'] == 'critical')
-    high_count = sum(1 for r in rules_met if r['severity'] == 'high')
-    
-    if pju.predicted_need == 1:
-        confidence = min(95, 60 + critical_count * 15 + high_count * 8)
-    else:
-        confidence = min(95, 60 + (5 - len(rules_met)) * 7)
-    
-    return {
-        'rules_met': rules_met,
-        'rules_count': len(rules_met),
-        'top_features': top_features,
-        'recommendation': recommendation,
-        'confidence': round(confidence, 1),
-        'thresholds': THRESHOLDS
-    }
-    """
-    Build detailed explanation untuk keputusan ML
-    
-    Args:
-        pju: PJUData object
-        feature_importances: List of FeatureImportance objects  
-        analysis: Analysis object
-    
-    Returns:
-        dict dengan rules_met, feature_values, contributions, recommendation
-    """
-    
-    # ========== DEFINE THRESHOLDS ==========
-    # Threshold yang digunakan dalam expert labeling dan ML
-    THRESHOLDS = {
-        'kepadatan_low': 2,
-        'kepadatan_very_low': 1,
-        'gap_large': 3,
-        'gap_medium': 2,
-        'distance_far': 50,  # meter (dikonversi dari km)
-        'hotspot_high': 7,
-        'hotspot_medium': 4,
-        'prop_mati_high': 50,
-        'prop_mati_medium': 20,
-        'rasio_low': 30,
-    }
-    
-    # ========== EXTRACT RULES MET ==========
-    rules_met = []
-    
-    # 1. KEPADATAN
-    if pju.kepadatan == 0:
-        rules_met.append({
-            'category': 'Spatial',
-            'rule': 'Kepadatan Sangat Rendah',
-            'description': f'Tidak ada PJU lain dalam radius 100m',
-            'current_value': f'{pju.kepadatan} PJU',
-            'threshold': f'≥ {THRESHOLDS["kepadatan_very_low"]} PJU',
-            'severity': 'critical',
-            'impact': 'Tinggi',
-            'contribution_pct': get_feature_contribution('kepadatan', feature_importances)
-        })
-    elif pju.kepadatan < THRESHOLDS['kepadatan_low']:
-        rules_met.append({
-            'category': 'Spatial',
-            'rule': 'Kepadatan Rendah',
-            'description': f'Hanya {pju.kepadatan} PJU dalam radius 100m',
-            'current_value': f'{pju.kepadatan} PJU',
-            'threshold': f'≥ {THRESHOLDS["kepadatan_low"]} PJU',
-            'severity': 'high',
-            'impact': 'Tinggi',
-            'contribution_pct': get_feature_contribution('kepadatan', feature_importances)
-        })
-    
-    # 2. GAP CATEGORY
-    if pju.gap_category == THRESHOLDS['gap_large']:
-        rules_met.append({
-            'category': 'Spatial',
-            'rule': 'Gap Pencahayaan Besar',
-            'description': 'Jarak antar PJU terlalu jauh, area gelap signifikan',
-            'current_value': 'Gap Kategori 3',
-            'threshold': 'Gap ≤ Kategori 1',
-            'severity': 'critical',
-            'impact': 'Sangat Tinggi',
-            'contribution_pct': get_feature_contribution('gap_category', feature_importances)
-        })
-    elif pju.gap_category == THRESHOLDS['gap_medium']:
-        rules_met.append({
-            'category': 'Spatial',
-            'rule': 'Gap Pencahayaan Sedang',
-            'description': 'Jarak antar PJU cukup jauh',
-            'current_value': 'Gap Kategori 2',
-            'threshold': 'Gap ≤ Kategori 1',
-            'severity': 'high',
-            'impact': 'Tinggi',
-            'contribution_pct': get_feature_contribution('gap_category', feature_importances)
-        })
-    
-    # 3. JARAK TETANGGA TERDEKAT
-    distance_m = pju.nearest_distance_km * 1000  # Convert to meters
-    if distance_m > THRESHOLDS['distance_far']:
-        rules_met.append({
-            'category': 'Spatial',
-            'rule': 'Jarak Tetangga Jauh',
-            'description': f'PJU terdekat berjarak {distance_m:.0f}m',
-            'current_value': f'{distance_m:.0f}m',
-            'threshold': f'≤ {THRESHOLDS["distance_far"]}m',
-            'severity': 'high',
-            'impact': 'Tinggi',
-            'contribution_pct': get_feature_contribution('nearest_distance_km', feature_importances)
-        })
-    
-    # 4. AREA TERISOLASI
-    if pju.isolated_area == 1:
-        rules_met.append({
-            'category': 'Spatial',
-            'rule': 'Area Terisolasi',
-            'description': 'Tidak termasuk dalam cluster PJU manapun',
-            'current_value': 'Terisolasi',
-            'threshold': 'Bagian dari cluster',
-            'severity': 'critical',
-            'impact': 'Sangat Tinggi',
-            'contribution_pct': get_feature_contribution('isolated_area', feature_importances)
-        })
-    
-    # 5. KECAMATAN UNDERSERVED
-    if pju.underserved_area == 1:
-        rules_met.append({
-            'category': 'Regional',
-            'rule': 'Kecamatan Underserved',
-            'description': 'Kecamatan ini memiliki kepadatan PJU di bawah rata-rata',
-            'current_value': 'Underserved',
-            'threshold': 'Kepadatan normal',
-            'severity': 'medium',
-            'impact': 'Sedang',
-            'contribution_pct': get_feature_contribution('underserved_area', feature_importances)
-        })
-    
-    # 6. GAP PRIORITAS
-    if pju.gap_prioritas:
-        rules_met.append({
-            'category': 'Spatial',
-            'rule': 'Gap Priority',
-            'description': 'Teridentifikasi sebagai gap prioritas untuk penambahan',
-            'current_value': 'Ya',
-            'threshold': 'Tidak',
-            'severity': 'high',
-            'impact': 'Tinggi',
-            'contribution_pct': get_feature_contribution('gap_prioritas', feature_importances)
-        })
-    
-    # 7. HOTSPOT SCORE
-    if pju.hotspot_score >= THRESHOLDS['hotspot_high']:
-        rules_met.append({
-            'category': 'Condition',
-            'rule': 'Hotspot Score Tinggi',
-            'description': f'Area dengan banyak lampu mati ({pju.hotspot_score:.1f}/10)',
-            'current_value': f'{pju.hotspot_score:.1f}/10',
-            'threshold': f'< {THRESHOLDS["hotspot_high"]}/10',
-            'severity': 'high',
-            'impact': 'Tinggi',
-            'contribution_pct': get_feature_contribution('hotspot_score', feature_importances)
-        })
-    elif pju.hotspot_score >= THRESHOLDS['hotspot_medium']:
-        rules_met.append({
-            'category': 'Condition',
-            'rule': 'Hotspot Score Sedang',
-            'description': f'Area dengan cukup banyak lampu mati ({pju.hotspot_score:.1f}/10)',
-            'current_value': f'{pju.hotspot_score:.1f}/10',
-            'threshold': f'< {THRESHOLDS["hotspot_medium"]}/10',
-            'severity': 'medium',
-            'impact': 'Sedang',
-            'contribution_pct': get_feature_contribution('hotspot_score', feature_importances)
-        })
-    
-    # 8. PROPORSI TIDAK NYALA
-    if pju.prop_tidak_nyala >= THRESHOLDS['prop_mati_high']:
-        rules_met.append({
-            'category': 'Condition',
-            'rule': 'Proporsi Lampu Mati Tinggi',
-            'description': f'{pju.prop_tidak_nyala:.1f}% lampu mati dalam radius 100m',
-            'current_value': f'{pju.prop_tidak_nyala:.1f}%',
-            'threshold': f'< {THRESHOLDS["prop_mati_high"]}%',
-            'severity': 'high',
-            'impact': 'Tinggi',
-            'contribution_pct': get_feature_contribution('prop_tidak_nyala', feature_importances)
-        })
-    elif pju.prop_tidak_nyala >= THRESHOLDS['prop_mati_medium']:
-        rules_met.append({
-            'category': 'Condition',
-            'rule': 'Proporsi Lampu Mati Sedang',
-            'description': f'{pju.prop_tidak_nyala:.1f}% lampu mati dalam radius 100m',
-            'current_value': f'{pju.prop_tidak_nyala:.1f}%',
-            'threshold': f'< {THRESHOLDS["prop_mati_medium"]}%',
-            'severity': 'medium',
-            'impact': 'Sedang',
-            'contribution_pct': get_feature_contribution('prop_tidak_nyala', feature_importances)
-        })
-    
-    # 9. BUFFER PRIORITAS
-    if pju.buffer_prioritas:
-        rules_met.append({
-            'category': 'Critical',
-            'rule': 'Buffer Critical',
-            'description': 'Lampu mati DAN kepadatan sangat rendah',
-            'current_value': 'Ya',
-            'threshold': 'Tidak',
-            'severity': 'critical',
-            'impact': 'Sangat Tinggi',
-            'contribution_pct': get_feature_contribution('buffer_prioritas', feature_importances)
-        })
-    
-    # 10. RASIO PENCAHAYAAN
-    if pju.rasio_pencahayaan < THRESHOLDS['rasio_low']:
-        rules_met.append({
-            'category': 'Condition',
-            'rule': 'Rasio Pencahayaan Rendah',
-            'description': f'Total daya area rendah ({pju.rasio_pencahayaan:.1f})',
-            'current_value': f'{pju.rasio_pencahayaan:.1f}',
-            'threshold': f'≥ {THRESHOLDS["rasio_low"]}',
-            'severity': 'medium',
-            'impact': 'Sedang',
-            'contribution_pct': get_feature_contribution('rasio_pencahayaan', feature_importances)
-        })
-    
-    # Sort rules by severity and contribution
-    severity_order = {'critical': 0, 'high': 1, 'medium': 2, 'low': 3}
-    rules_met.sort(key=lambda x: (severity_order.get(x['severity'], 99), -x['contribution_pct']))
-    
-    # ========== GET TOP FEATURES ==========
-    top_features = []
-    for fi in feature_importances[:5]:  # Top 5
-        feature_value = get_pju_feature_value(pju, fi.feature_name)
-        top_features.append({
-            'name': fi.feature_name,
-            'name_display': format_feature_name(fi.feature_name),
-            'value': feature_value,
-            'importance': float(fi.importance_score),
-            'importance_pct': float(fi.importance_score * 100)
-        })
-    
-    # ========== GENERATE RECOMMENDATION ==========
-    recommendation = generate_recommendation(pju, rules_met, analysis)
-    
-    # ========== CALCULATE CONFIDENCE ==========
-    # Simple confidence based on number of critical/high rules
     critical_count = sum(1 for r in rules_met if r['severity'] == 'critical')
     high_count = sum(1 for r in rules_met if r['severity'] == 'high')
     
@@ -2943,11 +2490,9 @@ def generate_recommendation(pju, rules_met, analysis):
             'estimated_pju': 0
         }
     
-    # Hitung estimasi PJU yang dibutuhkan
     estimated_pju = 0
     details = []
     
-    # Check kepadatan
     if pju.kepadatan == 0:
         estimated_pju = 3
         details.append('Tambahkan 3 PJU untuk menciptakan cluster minimal')
@@ -2958,26 +2503,20 @@ def generate_recommendation(pju, rules_met, analysis):
         estimated_pju = 1
         details.append('Tambahkan 1 PJU untuk menutup gap')
     
-    # Check gap prioritas
     if pju.gap_prioritas:
         details.append('Fokus pada area gap yang teridentifikasi')
     
-    # General recommendation
     details.append('Posisikan PJU baru dalam radius 25-50m dari titik ini')
     
-    # Check isolated
     if pju.isolated_area:
         details.append('Prioritas tinggi: area terisolasi membutuhkan perhatian khusus')
     
-    # Check condition
     if pju.buffer_prioritas:
         details.append('⚠️ CRITICAL: Lampu mati DAN kepadatan rendah - segera tangani!')
     
-    # Check perlu perbaikan
     if pju.perlu_perbaikan:
         details.append('🔧 Perbaiki lampu yang mati terlebih dahulu')
     
-    # Check perlu upgrade
     if pju.perlu_upgrade:
         details.append('💡 Pertimbangkan upgrade ke lampu LED yang lebih efisien')
     
